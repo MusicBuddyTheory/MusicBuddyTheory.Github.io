@@ -1,0 +1,32 @@
+/* Valve buttons for the Fingering chart and the Play page (built by valves.js).
+   Loads after styles.css. Delete the loader block at the bottom of config.js to go back to the plain blocks. */
+
+.fctl.vv-on { align-items: flex-start; gap: 26px clamp(14px, 4.5vw, 40px); margin: 18px 0 34px; }
+/* the Open button gets its own row above the valves */
+.fctl.vv-on::before { content: ""; flex: 0 0 100%; order: 1; height: 0; }
+.fctl.vv-on .vb.op { order: 0; flex: 0 0 min(100%, 240px); width: auto; height: 54px; flex-direction: row; gap: 12px; border-radius: 999px; }
+.fctl.vv-on .vb.vv { order: 2; }
+
+.fctl .vb.vv {
+  flex: 1 1 0; min-width: 0; max-width: 96px; width: auto; height: auto; padding: 0; gap: 0;
+  justify-content: flex-start; background: none; border: 0; border-radius: 0; box-shadow: none;
+  color: var(--hi); font: inherit; transition: none; transform: none;
+}
+.fctl .vb.vv:hover, .fctl .vb.vv.down, .fctl .vb.vv.down:hover { background: none; box-shadow: none; transform: none; }
+.fctl .vb.vv:focus-visible { outline: 2px solid var(--hi); outline-offset: 6px; border-radius: 14px; }
+
+.vv-art { display: block; width: 100%; transition: filter .2s; }
+.vv-art svg { display: block; width: 100%; height: auto; overflow: visible; }
+.fctl .vb.vv.down .vv-art { filter: drop-shadow(0 0 9px rgba(47, 107, 255, .6)); }
+
+.vv-plunger { transition: transform .4s cubic-bezier(.28, 1.9, .5, 1); }
+.fctl .vb.vv.down .vv-plunger { transform: translateY(17px); transition: transform .06s ease-out; }
+.vv-face { transition: fill .15s; }
+.fctl .vb.vv.down .vv-face { fill: #1a3a94; }
+
+.vv-tag { display: block; margin-top: 12px; font: 400 28px/1 var(--serif); color: var(--hi); transition: color .15s; }
+.vv-tag small { display: block; margin-top: 6px; font: 500 10.5px var(--mono); color: var(--dim); }
+.fctl .vb.vv.down .vv-tag { color: #fff; }
+.fctl .vb.vv.down .vv-tag small { color: var(--hi); }
+
+@media (prefers-reduced-motion: reduce) { .vv-plunger, .vv-art { transition: none; } }

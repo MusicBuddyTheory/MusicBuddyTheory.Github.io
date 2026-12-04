@@ -1,0 +1,197 @@
+<!-- ============================================================
+  VALVE PAD: paste this whole block where the fingering blocks are.
+  Scoped to .valve-pad so it won't touch the rest of your CSS.
+  Your audio: listen for the "valvechange" event (see bottom).
+============================================================= -->
+<style>
+.valve-pad{
+  --vp-panel:#070b16; --vp-line:#2f66ff; --vp-ink:#d9e6ff; --vp-muted:#6f95e8;
+  --vp-mono:ui-monospace,Menlo,Consolas,monospace; --vp-serif:Georgia,"Times New Roman",serif;
+  display:flex;flex-direction:column;align-items:center;
+  width:100%;max-width:560px;margin:0 auto;color:var(--vp-ink);
+}
+.valve-pad *{box-sizing:border-box}
+
+.valve-pad .vp-key{width:100%;max-width:300px;margin-bottom:8px}
+.valve-pad .vp-key label{display:block;font:12px var(--vp-mono);letter-spacing:.08em;color:var(--vp-muted);margin-bottom:8px}
+.valve-pad .vp-key select{
+  width:100%;appearance:none;-webkit-appearance:none;
+  background:var(--vp-panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='8' viewBox='0 0 14 8'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%232f66ff' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;
+  color:var(--vp-ink);border:1.5px solid var(--vp-line);border-radius:14px;
+  padding:14px 40px 14px 16px;font:600 15px var(--vp-mono);
+}
+.valve-pad .vp-key select:focus-visible{outline:2px solid var(--vp-line);outline-offset:3px}
+.valve-pad .vp-hint{font:13px/1.5 var(--vp-mono);color:var(--vp-muted);margin:10px 0 0;max-width:300px}
+
+/* wide gaps that scale with the screen; a faint rail ties the three valves together */
+.valve-pad .vp-valves{position:relative;display:flex;justify-content:center;align-items:flex-start;
+  gap:clamp(26px,11vw,90px);width:100%;margin-top:26px;padding-top:6px}
+.valve-pad .vp-valve{
+  width:clamp(74px,23vw,104px);padding:0;background:none;border:0;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;color:inherit;font:inherit;
+  touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.valve-pad .vp-valve:focus-visible{outline:2px solid var(--vp-line);outline-offset:6px;border-radius:14px}
+.valve-pad .vp-art{display:block;width:100%;transition:filter .2s}
+.valve-pad .vp-art svg{width:100%;height:auto;display:block;overflow:visible}
+.valve-pad .vp-valve.down .vp-art{filter:drop-shadow(0 0 9px rgba(47,102,255,.6))}
+
+.valve-pad .vp-plunger{transition:transform .4s cubic-bezier(.28,1.9,.5,1)}
+.valve-pad .vp-valve.down .vp-plunger{transform:translateY(17px);transition:transform .06s ease-out}
+.valve-pad .vp-face{transition:fill .15s}
+.valve-pad .vp-valve.down .vp-face{fill:#1a3a94}
+
+.valve-pad .vp-tag{margin-top:12px;font:400 28px/1 var(--vp-serif);color:var(--vp-ink);transition:color .15s}
+.valve-pad .vp-tag small{display:block;margin-top:6px;font:12px var(--vp-mono);color:var(--vp-muted)}
+.valve-pad .vp-valve.down .vp-tag{color:#fff}
+
+.valve-pad .vp-note{font:400 clamp(56px,16vw,84px)/1 var(--vp-serif);margin:26px 0 6px;text-align:center}
+.valve-pad .vp-sub{font:13px var(--vp-mono);color:var(--vp-muted);margin:0;text-align:center}
+
+@media (prefers-reduced-motion:reduce){.valve-pad .vp-plunger,.valve-pad .vp-art{transition:none}}
+</style>
+
+<!-- shared SVG defs: knurling, metal and pearl shading, clip so the stem sinks into the felt -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <pattern id="vp-knurl" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="4" fill="#13296a"/><path d="M1 0V4" stroke="#5b88ff" stroke-width="1.2"/>
+    </pattern>
+    <linearGradient id="vp-body" x1="0" x2="1">
+      <stop offset="0" stop-color="#08112b"/><stop offset=".28" stop-color="#1a3578"/>
+      <stop offset=".55" stop-color="#10224f"/><stop offset="1" stop-color="#070e24"/>
+    </linearGradient>
+    <linearGradient id="vp-metal" x1="0" x2="1">
+      <stop offset="0" stop-color="#4a6fd0"/><stop offset=".3" stop-color="#eaf1ff"/>
+      <stop offset=".6" stop-color="#8fb0ff"/><stop offset="1" stop-color="#34529f"/>
+    </linearGradient>
+    <radialGradient id="vp-pearl" cx=".4" cy=".35" r=".8">
+      <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d8f8"/>
+    </radialGradient>
+    <clipPath id="vp-clip"><rect x="0" y="-20" width="100" height="105"/></clipPath>
+  </defs>
+</svg>
+
+<section class="valve-pad" id="valvePad" aria-label="Trumpet valves">
+  <div class="vp-key">
+    <label for="vpKey">TYPE / KEY</label>
+    <select id="vpKey">
+      <option value="-2" selected>B♭ trumpet</option>
+      <option value="0">C trumpet</option>
+      <option value="3">E♭ trumpet</option>
+      <option value="-3">A trumpet</option>
+    </select>
+    <p class="vp-hint" id="vpHint">Written pitch. A B♭ trumpet sounds a major 2nd lower.</p>
+  </div>
+
+  <div class="vp-valves">
+    <button class="vp-valve" data-n="1" aria-label="Valve 1"><span class="vp-art"></span><span class="vp-tag">1<small>A</small></span></button>
+    <button class="vp-valve" data-n="2" aria-label="Valve 2"><span class="vp-art"></span><span class="vp-tag">2<small>S</small></span></button>
+    <button class="vp-valve" data-n="3" aria-label="Valve 3"><span class="vp-art"></span><span class="vp-tag">3<small>D</small></span></button>
+  </div>
+
+  <div class="vp-note" id="vpNote">C4</div>
+  <p class="vp-sub" id="vpSub">Sounds B♭3 · Fingering: open</p>
+</section>
+
+<script>
+(function(){
+  var DEMO_SOUND = false; // true = simple test tone; leave false on your site (you already have audio)
+  var root = document.getElementById('valvePad');
+  var select = document.getElementById('vpKey');
+
+  /* One valve drawing, reused three times. Edit it here and all three change. */
+  var ART =
+    '<svg viewBox="0 0 100 200" aria-hidden="true">' +
+      '<ellipse cx="50" cy="194" rx="36" ry="5" fill="#000" opacity=".55"/>' +
+      /* casing */
+      '<rect x="16" y="100" width="68" height="86" rx="8" fill="url(#vp-body)" stroke="#2f66ff" stroke-width="2"/>' +
+      '<rect x="24" y="112" width="6" height="58" rx="3" fill="#8fb0ff" opacity=".38"/>' +
+      '<rect x="33" y="112" width="2" height="58" rx="1" fill="#8fb0ff" opacity=".2"/>' +
+      '<rect x="16" y="136" width="68" height="5" fill="#1d3b8f"/><rect x="16" y="136" width="68" height="1.5" fill="#6f95e8" opacity=".6"/>' +
+      '<rect x="11" y="174" width="78" height="16" rx="7" fill="#12286a" stroke="#2f66ff" stroke-width="2"/>' +
+      '<rect x="17" y="177" width="6" height="10" rx="3" fill="#8fb0ff" opacity=".35"/>' +
+      /* valve cap, knurled */
+      '<rect x="8" y="86" width="84" height="22" rx="9" fill="url(#vp-knurl)" stroke="#2f66ff" stroke-width="2"/>' +
+      '<path d="M12 108h76" stroke="#0b1530" stroke-width="2" opacity=".8"/>' +
+      '<ellipse cx="50" cy="86" rx="42" ry="10" fill="#17306f" stroke="#5b88ff" stroke-width="2"/>' +
+      '<ellipse cx="50" cy="86" rx="37" ry="8" fill="none" stroke="#0b1530" stroke-width="1.5"/>' +
+      /* black felt, washer */
+      '<ellipse cx="50" cy="85.5" rx="32" ry="7" fill="#01030a"/>' +
+      '<ellipse cx="50" cy="85" rx="13" ry="3.6" fill="#0b1530" stroke="#9db8ff" stroke-width="1.6"/>' +
+      /* plunger: stem, collar, knurled button, pearl */
+      '<g clip-path="url(#vp-clip)"><g class="vp-plunger">' +
+        '<rect x="44.5" y="30" width="11" height="62" fill="url(#vp-metal)"/>' +
+        '<rect x="39" y="28" width="22" height="6" rx="3" fill="#3d5fb8" stroke="#2f66ff" stroke-width="1.5"/>' +
+        '<rect x="21" y="10" width="58" height="22" rx="9" fill="url(#vp-knurl)" stroke="#2f66ff" stroke-width="2"/>' +
+        '<ellipse class="vp-face" cx="50" cy="11" rx="29" ry="10.5" fill="#1f3f9a" stroke="#5b88ff" stroke-width="2"/>' +
+        '<ellipse cx="50" cy="11" rx="25" ry="8.4" fill="none" stroke="#0b1530" stroke-width="1.2"/>' +
+        '<ellipse cx="50" cy="10.5" rx="21" ry="7.2" fill="url(#vp-pearl)"/>' +
+        '<ellipse cx="43" cy="8.4" rx="9" ry="2" fill="#fff" opacity=".85"/>' +
+      '</g></g>' +
+    '</svg>';
+
+  var drop = {1:2, 2:1, 3:3};
+  var names = ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+  var hints = {'-2':'Written pitch. A B♭ trumpet sounds a major 2nd lower.',
+               '0':'Written pitch. A C trumpet sounds as written.',
+               '3':'Written pitch. An E♭ trumpet sounds a minor 3rd higher.',
+               '-3':'Written pitch. An A trumpet sounds a minor 3rd lower.'};
+  var held = {}, valves = [].slice.call(root.querySelectorAll('.vp-valve'));
+  var ctx, osc, gain;
+
+  valves.forEach(function(v){ v.querySelector('.vp-art').innerHTML = ART; });
+
+  function name(m){ return names[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); }
+
+  function update(){
+    var on = Object.keys(held).filter(function(k){return held[k];}).map(Number).sort();
+    var d = on.reduce(function(a,n){return a + drop[n];}, 0);
+    var t = parseInt(select.value, 10);
+    var written = 60 - d, sounding = written + t;
+    document.getElementById('vpNote').textContent = name(written);
+    document.getElementById('vpSub').textContent = 'Sounds ' + name(sounding) + ' · Fingering: ' + (on.length ? on.join('+') : 'open');
+    document.getElementById('vpHint').textContent = hints[select.value];
+    valves.forEach(function(v){ v.classList.toggle('down', !!held[v.dataset.n]); });
+    root.dispatchEvent(new CustomEvent('valvechange', {bubbles:true,
+      detail:{valves:on, written:written, sounding:sounding, transpose:t, playing:on.length>0}}));
+    if (DEMO_SOUND) tone(sounding, on.length > 0);
+  }
+
+  function tone(m, down){
+    try{
+      if (!down && !osc) return;
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === 'suspended') ctx.resume();
+      if (!osc){
+        osc = ctx.createOscillator(); osc.type = 'sawtooth';
+        var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+        gain = ctx.createGain(); gain.gain.value = 0;
+        osc.connect(lp); lp.connect(gain); gain.connect(ctx.destination); osc.start();
+      }
+      osc.frequency.setTargetAtTime(440 * Math.pow(2, (m - 69) / 12), ctx.currentTime, 0.015);
+      gain.gain.setTargetAtTime(down ? 0.12 : 0, ctx.currentTime, 0.03);
+    }catch(e){}
+  }
+
+  valves.forEach(function(v){
+    var n = v.dataset.n;
+    v.addEventListener('pointerdown', function(e){ e.preventDefault(); v.setPointerCapture(e.pointerId); held[n] = true; update(); });
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){
+      v.addEventListener(t, function(){ if (held[n]){ held[n] = false; update(); } });
+    });
+    v.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+  });
+  var keys = {a:'1', s:'2', d:'3'};
+  addEventListener('keydown', function(e){ var n = keys[e.key.toLowerCase()]; if (n && !e.repeat){ held[n] = true; update(); } });
+  addEventListener('keyup',   function(e){ var n = keys[e.key.toLowerCase()]; if (n){ held[n] = false; update(); } });
+  select.addEventListener('change', update);
+  update();
+
+  /* Hook your own sound up like this:
+     document.getElementById('valvePad').addEventListener('valvechange', function(e){
+       // e.detail = { valves:[1,3], written:57, sounding:55, transpose:-2, playing:true }
+     });
+  */
+})();
+</script>

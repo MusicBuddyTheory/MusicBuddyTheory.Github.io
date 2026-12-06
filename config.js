@@ -3,6 +3,19 @@
    Example: window.MEL_API = 'https://mel-worker.yourname.workers.dev'; */
 window.MEL_API = '';
 
+/* Move the Practice tools plate (metronome and tuning tones) to the top, right under the title,
+   and renumber the side menu so it is 01. Delete this block to put it back where it was. */
+(function () {
+  var tools = document.getElementById('tools'), idx = document.querySelector('main .index'), nav = document.querySelector('nav.tabs');
+  if (!tools || !idx || !nav) return;
+  idx.parentNode.insertBefore(tools, idx);
+  var link = nav.querySelector('a[href="#tools"]'), first = nav.querySelector('a:not(.brand)');
+  if (link && first && link !== first) nav.insertBefore(link, first);
+  [].forEach.call(nav.querySelectorAll('a:not(.brand)'), function (a, i) {
+    var n = a.querySelector('i'); if (n) n.textContent = (i < 9 ? '0' : '') + (i + 1);
+  });
+})();
+
 /* Valve buttons (valves.css and valves.js). Delete this block to go back to the plain valve blocks. */
 (function () {
   var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'valves.css?v=1'; document.head.appendChild(l);

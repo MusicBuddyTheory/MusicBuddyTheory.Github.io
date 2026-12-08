@@ -520,3 +520,16 @@ window.MEL_API = '';
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showVisitorCount);
   else showVisitorCount();
 })();
+/* ------------------------------------------------------------------
+   Remove the "Products for music" plate (the Shop)
+   Hides the plate and takes its link out of the side menu. The plate stays in the page, hidden,
+   because app.js still fills it in and could stop working if it disappeared completely.
+   Delete this whole block to bring the Shop back.
+------------------------------------------------------------------- */
+(function () {
+  const style = document.createElement('style');
+  style.textContent = '#shop { display: none !important; }';
+  document.head.appendChild(style);
+
+  document.querySelectorAll('a[href="#shop"]').forEach((link) => link.remove());
+})();

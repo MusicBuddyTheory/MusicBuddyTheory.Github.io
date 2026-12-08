@@ -6,34 +6,38 @@ window.MEL_API = '';
 
 /* ------------------------------------------------------------------
    Front code screen
-   Visitors must enter one of 12 four-digit codes before they can see the site. Once a code is
-   accepted, that browser stays unlocked for 30 days. The codes are stored scrambled (salted
-   SHA-256), not as plain numbers.
-   This is a casual door, not real security: anyone who knows how can get around it.
+   Visitors must enter one of 12 five-digit codes before they can see the site. Once a code is
+   accepted, that browser stays unlocked for 30 days. The codes are stored scrambled with a slow
+   hash (PBKDF2), not as plain numbers, and every few wrong tries the wait gets longer.
+   This makes guessing slower, but it is NOT real security: the check runs in the visitor's
+   browser and this file is public, so a determined person can still work the codes out.
    Delete this whole block to remove the screen.
 ------------------------------------------------------------------- */
 (function () {
-  const SALT = 'mbt-gate-v1:';
-  const KEY = 'mb-gate-ok';
+  const SALT = 'mbt-gate-v2:';
+  const KEY = 'mb-gate-ok-v2';
   const DAYS = 30;
+  const ITERATIONS = 600000;
   const HASHES = [
-    '98bc01f2809d70e0ea0304dfb4098756cac4bb9288c314d3a481686bf4493b97',
-    '04363ff512971da7a9e43d9ad7e5b81e3358cb3204d118b3700cf7410e49e04b',
-    'b88885187aedcda535ba6eca49f16ca53232ef552e9a7250d490743d299a2d5f',
-    '8aeaf12cf7baf66f6ddaab7da42a62f16a7c6504233e96b7a5dbb99a62881746',
-    'eb9037f5c0b1c0e8c5da7b7b92444b6c107d3d2ce27bfd63d260fc690abc1f2b',
-    'baab6b484e16a6e5d667442c0ded0e41e62477760d0e6a3505ec1cb9fe328857',
-    '0da92bd8ab2486870a216fcc6cb7cfd6049248590891cecfe553ada83eeb2ca7',
-    'bebfb504065d1de64925d67c344e19a6415c3d755ca9104eb38838de7d1cf88a',
-    '7435e559e00a86e703db58e71959728e12a36b7ad4d0d7c9afb8245a4c52a8fe',
-    '42fb7d6902747ca7971d19ecd2e3b96d9b93444b48d68a692d0a536b62b47e73',
-    '4df1923e6a0540769c48de1e88a8d8ba8b3752019284ed4cb0b4836ee50a5b92',
-    'f7adee9bd0b7035af1ecbb4df33a86950260ee39307317fd52b4c764cedf3580'
+    '899c949247c2ef02b37bebdab253633f1b0317acce5113f573eff6e79ffced82',
+    '7f7c1bc3497fa1342a43dcf84510d4dc3b13f51e77afa4ee575669c7fe836cc0',
+    '48c8e940fe12f682393718be6010543b6857674b0d5dedf75dee3863604caa89',
+    '5f6ddf4ebe010493e3390ffca587c85d11aada0e40e136c07e0fd3de6ee8a53e',
+    'fd2cb1c0ebb3bfb88f9349b64580b077fd51442c3cee41394025ebaa4ec910b3',
+    '9314c69e933b5ba731f7a0ce224ee3ce5e22af5e74fb5731674a058707137b7c',
+    '33f1bd8a4aac52c2d8cac7859c4bbd9ba7ab1b96f65ed39a5fb49c84ff9f3428',
+    '0441c80d1234f516cfc22b43eae9bb06aa198014c3612e6e82637d258de53aa2',
+    '57936c3cbd0e00831dc6b583c0690b049aa25c0622b49d948cde886021c12980',
+    '1ff17a41bc966742b08d591dfc2ac2b1fd424caed57d4b1ecbb4414aadc5ab89',
+    '0d78595a5c8689bbfc453b5313cb1b80ffc6a512b4fb161c39d5dec405de5f30',
+    'c990261c6b3bbfab41dd54dc3ecafbce4355e864c82aea6458a606ff8c790c69'
   ];
 
-  const CODE_LENGTH = 4;
-  const MAX_FAILED_ATTEMPTS = 5;
-  const COOLDOWN_MS = 30 * 1000;
+  const LOCK_KEY = 'mb-gate-lock';
+  const CODE_LENGTH = 5;
+  const TRIES_BEFORE_WAIT = 5;
+  const FIRST_WAIT_MS = 30 * 1000;
+  const MAX_WAIT_MS = 60 * 60 * 1000;
   const MS_PER_DAY = 24 * 60 * 60 * 1000;
   const BULLET = '\u2022';
 
@@ -82,12 +86,14 @@ window.MEL_API = '';
     }
     .gate-dots {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       justify-content: center;
       margin: 0 0 10px;
     }
     .gate-dots i {
-      width: 54px;
+      flex: 1 1 0;
+      max-width: 54px;
+      min-width: 0;
       height: 64px;
       border: 1px solid var(--blue, #2f6bff);
       border-radius: 12px;
@@ -151,9 +157,37 @@ window.MEL_API = '';
     }
   }
 
-  async function sha256Hex(text) {
-    const buffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  // Wrong tries are remembered in the browser, so refreshing the page doesn't reset the wait
+  function readLock() {
+    const fresh = { fails: 0, rounds: 0, until: 0 };
+    try {
+      return Object.assign(fresh, JSON.parse(localStorage.getItem(LOCK_KEY)));
+    } catch (error) {
+      return fresh;
+    }
+  }
+
+  function writeLock(lock) {
+    try { localStorage.setItem(LOCK_KEY, JSON.stringify(lock)); } catch (error) { /* ignore */ }
+  }
+
+  function describeWait(ms) {
+    const seconds = Math.ceil(ms / 1000);
+    if (seconds < 60) return seconds + ' seconds';
+    const minutes = Math.ceil(seconds / 60);
+    return minutes + (minutes === 1 ? ' minute' : ' minutes');
+  }
+
+  // PBKDF2 is deliberately slow (about a third of a second), which makes each guess cost more
+  async function hashCode(code) {
+    const encoder = new TextEncoder();
+    const material = await crypto.subtle.importKey('raw', encoder.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(SALT), iterations: ITERATIONS },
+      material,
+      256
+    );
+    return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, '0')).join('');
   }
 
   function buildGate() {
@@ -162,6 +196,7 @@ window.MEL_API = '';
       const extraClass = label.length > 1 ? ' class="fn"' : '';
       return `<button type="button" data-key="${label}"${extraClass}>${label}</button>`;
     }).join('');
+    const digitBoxes = '<i></i>'.repeat(CODE_LENGTH);
 
     // Mel only shows up if the site's mascot drawing is on the page
     const melIcon = document.getElementById('mel-note')
@@ -177,8 +212,8 @@ window.MEL_API = '';
       <div class="gate-card">
         ${melIcon}
         <h2>Enter your code</h2>
-        <p>Type the 4-digit code you were given.</p>
-        <div class="gate-dots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+        <p>Type the ${CODE_LENGTH}-digit code you were given.</p>
+        <div class="gate-dots" aria-live="polite">${digitBoxes}</div>
         <p class="gate-msg" role="status"></p>
         <div class="gate-pad">${keypad}</div>
       </div>`;
@@ -203,9 +238,8 @@ window.MEL_API = '';
     const message = gate.querySelector('.gate-msg');
 
     let entered = '';
-    let failedAttempts = 0;
-    let lockedUntil = 0;
     let checking = false;
+    let lock = readLock();
 
     function renderDigits() {
       digitBoxes.forEach((box, index) => {
@@ -214,8 +248,18 @@ window.MEL_API = '';
       });
     }
 
+    function showWaitMessage() {
+      const remaining = lock.until - Date.now();
+      if (remaining <= 0) return;
+      message.textContent = 'Too many tries. Please wait ' + describeWait(remaining) + '.';
+      setTimeout(() => { if (Date.now() >= lock.until) message.textContent = ''; }, remaining + 50);
+    }
+
     function unlock() {
-      try { localStorage.setItem(KEY, String(Date.now())); } catch (error) { /* can't remember them; that's fine */ }
+      try {
+        localStorage.setItem(KEY, String(Date.now()));
+        localStorage.removeItem(LOCK_KEY);
+      } catch (error) { /* can't remember them; that's fine */ }
       document.removeEventListener('keydown', handleKeydown, true);
       pageSections.forEach((element) => { element.inert = false; });
       document.documentElement.style.overflow = '';
@@ -223,7 +267,6 @@ window.MEL_API = '';
     }
 
     function rejectCode() {
-      failedAttempts++;
       checking = false;
       entered = '';
 
@@ -232,12 +275,15 @@ window.MEL_API = '';
       void dotsRow.offsetWidth;
       dotsRow.classList.add('bad');
 
-      if (failedAttempts >= MAX_FAILED_ATTEMPTS) {
-        failedAttempts = 0;
-        lockedUntil = Date.now() + COOLDOWN_MS;
-        message.textContent = 'Too many tries. Please wait 30 seconds.';
-        setTimeout(() => { message.textContent = ''; }, COOLDOWN_MS);
+      lock.fails++;
+      if (lock.fails >= TRIES_BEFORE_WAIT) {
+        // Each round of wrong tries doubles the wait: 30 seconds, 1 minute, 2 minutes... up to an hour
+        const wait = Math.min(FIRST_WAIT_MS * 2 ** lock.rounds, MAX_WAIT_MS);
+        lock = { fails: 0, rounds: lock.rounds + 1, until: Date.now() + wait };
+        writeLock(lock);
+        showWaitMessage();
       } else {
+        writeLock(lock);
         message.textContent = "That code isn't right. Try again.";
       }
       renderDigits();
@@ -245,13 +291,14 @@ window.MEL_API = '';
 
     async function checkCode() {
       checking = true;
-      const hash = await sha256Hex(SALT + entered);
+      message.textContent = 'Checking\u2026';
+      const hash = await hashCode(entered);
       if (HASHES.includes(hash)) unlock();
       else rejectCode();
     }
 
     function addDigit(digit) {
-      if (checking || Date.now() < lockedUntil || entered.length >= CODE_LENGTH) return;
+      if (checking || Date.now() < lock.until || entered.length >= CODE_LENGTH) return;
       message.textContent = '';
       entered += digit;
       renderDigits();
@@ -267,7 +314,7 @@ window.MEL_API = '';
     function clearDigits() {
       if (checking) return;
       entered = '';
-      message.textContent = '';
+      if (Date.now() >= lock.until) message.textContent = '';
       renderDigits();
     }
 
@@ -295,6 +342,7 @@ window.MEL_API = '';
     });
 
     renderDigits();
+    showWaitMessage(); // still waiting from an earlier visit or refresh
   }
 
   if (isStillUnlocked()) return;

@@ -533,3 +533,333 @@ window.MEL_API = '';
 
   document.querySelectorAll('a[href="#shop"]').forEach((link) => link.remove());
 })();
+
+
+/* ------------------------------------------------------------------
+   Metronome keypad
+   The tempo slider works exactly as before (drag it). The tempo number above it ("90 BPM") is now
+   also a button: tap it and a small keypad opens so you can type an exact tempo, like 200, then
+   press SET. Tempos from 40 to 208 are accepted, the same range as the slider. If the metronome
+   is running, it switches to the new tempo on the next beat.
+   Delete this whole block to go back to the slider only.
+------------------------------------------------------------------- */
+(function () {
+  function setUpMetronomeKeypad() {
+    const slider = document.getElementById('bpm');
+    const readout = document.getElementById('bpmv');
+    if (!slider || !readout || document.getElementById('bpm-tap')) return;
+
+    const MIN = Number(slider.min) || 40;
+    const MAX = Number(slider.max) || 208;
+    const MAX_DIGITS = String(MAX).length;
+    const RANGE_NOTE = MIN + ' to ' + MAX + ' BPM';
+
+    // The CSS vars come from the site's stylesheet; the fallbacks keep it readable if they're missing.
+    const style = document.createElement('style');
+    style.textContent = `
+      .bpm-tap {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin: 14px 0 0;
+        padding: 8px 16px 8px 18px;
+        background: var(--bg, #050505);
+        color: var(--hi, #d4e2ff);
+        border: 1px solid var(--rule2, #22408f);
+        border-radius: 999px;
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+        transition: border-color .15s, background .15s;
+      }
+      .bpm-tap:hover {
+        border-color: var(--blue, #2f6bff);
+        background: var(--panel2, #0e1424);
+      }
+      .bpm-tap output {
+        min-width: 1.6em;
+        text-align: right;
+        font: 500 30px/1 var(--serif, Georgia, serif);
+        letter-spacing: -.03em;
+        font-variant-numeric: lining-nums tabular-nums;
+        color: var(--hi, #d4e2ff);
+      }
+      .bpm-tap .bpm-unit {
+        font: 600 11px var(--mono, monospace);
+        letter-spacing: .14em;
+        color: var(--dim, #6b8bd1);
+      }
+      .bpm-tap svg {
+        width: 18px;
+        height: 18px;
+        flex: none;
+        color: var(--blue, #2f6bff);
+      }
+      .bpm-pad {
+        position: fixed;
+        inset: 0;
+        z-index: 9000;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        overflow: auto;
+        background: rgba(5, 5, 5, .8);
+      }
+      .bpm-pad[hidden] {
+        display: none;
+      }
+      .bpm-card {
+        width: min(100%, 320px);
+        padding: 20px 20px 22px;
+        background: var(--panel, #090c14);
+        border: 1px solid var(--blue, #2f6bff);
+        border-radius: 24px;
+        outline: 0;
+      }
+      .bpm-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .bpm-top b {
+        font: 500 11px var(--mono, monospace);
+        letter-spacing: .16em;
+        text-transform: uppercase;
+        color: var(--dim, #6b8bd1);
+      }
+      .bpm-x {
+        width: 32px;
+        height: 32px;
+        display: grid;
+        place-items: center;
+        background: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        font-size: 24px;
+        line-height: 1;
+        color: var(--dim, #6b8bd1);
+        cursor: pointer;
+      }
+      .bpm-x:hover {
+        border-color: var(--rule2, #22408f);
+        color: var(--hi, #d4e2ff);
+      }
+      .bpm-screen {
+        display: flex;
+        align-items: baseline;
+        justify-content: center;
+        gap: 10px;
+        margin: 12px 0 0;
+        padding: 14px 10px;
+        background: var(--bg, #050505);
+        border: 1px solid var(--rule2, #22408f);
+        border-radius: 14px;
+      }
+      .bpm-screen.bad {
+        animation: bpmshake .3s;
+      }
+      @keyframes bpmshake {
+        25% { transform: translateX(-7px); }
+        75% { transform: translateX(7px); }
+      }
+      .bpm-num {
+        font: 500 54px/1 var(--serif, Georgia, serif);
+        letter-spacing: -.03em;
+        font-variant-numeric: lining-nums tabular-nums;
+        color: var(--hi, #d4e2ff);
+      }
+      .bpm-num.ph {
+        color: var(--dim, #6b8bd1);
+      }
+      .bpm-screen .bpm-unit {
+        font: 600 12px var(--mono, monospace);
+        letter-spacing: .14em;
+        color: var(--dim, #6b8bd1);
+      }
+      .bpm-msg {
+        min-height: 20px;
+        margin: 8px 0 12px;
+        text-align: center;
+        font: 12px var(--mono, monospace);
+        color: var(--dim, #6b8bd1);
+      }
+      .bpm-msg.bad {
+        color: #ff8f8f;
+      }
+      .bpm-keys {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .bpm-keys button {
+        height: 56px;
+        border: 1px solid var(--blue, #2f6bff);
+        border-radius: 14px;
+        background: var(--panel, #090c14);
+        color: var(--hi, #d4e2ff);
+        font: 500 24px var(--serif, Georgia, serif);
+        cursor: pointer;
+        touch-action: manipulation;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .bpm-keys button:active {
+        background: var(--blue, #2f6bff);
+        color: #050505;
+      }
+      .bpm-keys .fn {
+        font: 600 11px var(--mono, monospace);
+        letter-spacing: .08em;
+        color: var(--blue, #2f6bff);
+      }
+      .bpm-keys .go {
+        background: var(--blue, #2f6bff);
+        color: #050505;
+      }
+    `;
+    document.head.appendChild(style);
+
+    // The tempo number becomes a button. The number itself moves into it, so the slider keeps updating it.
+    const oldLabel = readout.closest('label');
+    const tap = document.createElement('button');
+    tap.type = 'button';
+    tap.id = 'bpm-tap';
+    tap.className = 'bpm-tap';
+    tap.title = 'Tap to type an exact tempo';
+    tap.setAttribute('aria-haspopup', 'dialog');
+    const unit = document.createElement('span');
+    unit.className = 'bpm-unit';
+    unit.textContent = 'BPM';
+    tap.appendChild(readout);
+    tap.appendChild(unit);
+    tap.insertAdjacentHTML('beforeend',
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g fill="currentColor">' +
+      [6, 12, 18].map((y) => [6, 12, 18].map((x) => '<circle cx="' + x + '" cy="' + y + '" r="1.8"/>').join('')).join('') +
+      '</g></svg>');
+    slider.parentNode.insertBefore(tap, oldLabel || slider);
+    if (oldLabel && !oldLabel.contains(slider)) oldLabel.hidden = true;
+    slider.setAttribute('aria-label', 'Tempo in beats per minute');
+
+    const keys = [
+      ['1'], ['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9'],
+      ['DEL', 'fn', 'Delete'], ['0'], ['SET', 'fn go', 'Set tempo']
+    ].map(([key, cls, name]) =>
+      '<button type="button" data-key="' + key + '"' + (cls ? ' class="' + cls + '"' : '') + (name ? ' aria-label="' + name + '"' : '') + '>' + key + '</button>'
+    ).join('');
+
+    const overlay = document.createElement('div');
+    overlay.className = 'bpm-pad';
+    overlay.hidden = true;
+    overlay.innerHTML =
+      '<div class="bpm-card" role="dialog" aria-modal="true" aria-label="Type a tempo" tabindex="-1">' +
+        '<div class="bpm-top"><b>Type a tempo</b><button type="button" class="bpm-x" data-key="CLOSE" aria-label="Close">&times;</button></div>' +
+        '<div class="bpm-screen" aria-live="polite" aria-atomic="true"><span class="bpm-num"></span><span class="bpm-unit">BPM</span></div>' +
+        '<p class="bpm-msg" role="status"></p>' +
+        '<div class="bpm-keys">' + keys + '</div>' +
+      '</div>';
+    document.body.appendChild(overlay);
+
+    const card = overlay.querySelector('.bpm-card');
+    const screen = overlay.querySelector('.bpm-screen');
+    const number = overlay.querySelector('.bpm-num');
+    const message = overlay.querySelector('.bpm-msg');
+
+    let entered = '';
+    let held = [];           // page sections made inert while the keypad is open
+    let savedOverflow = '';
+
+    function showNote() {
+      message.textContent = RANGE_NOTE;
+      message.classList.remove('bad');
+    }
+
+    function render() {
+      // Before anything is typed, the current tempo shows dimmed
+      number.textContent = entered || slider.value;
+      number.classList.toggle('ph', !entered);
+    }
+
+    function addDigit(digit) {
+      if (entered === '' && digit === '0') return; // no leading zeros
+      if (entered.length >= MAX_DIGITS) return;
+      entered += digit;
+      showNote();
+      render();
+    }
+
+    function deleteDigit() {
+      entered = entered.slice(0, -1);
+      showNote();
+      render();
+    }
+
+    function open() {
+      entered = '';
+      showNote();
+      render();
+      savedOverflow = document.documentElement.style.overflow;
+      document.documentElement.style.overflow = 'hidden';
+      held = Array.from(document.body.children).filter((element) => element !== overlay && !element.inert);
+      held.forEach((element) => { element.inert = true; });
+      overlay.hidden = false;
+      card.focus();
+    }
+
+    function close() {
+      overlay.hidden = true;
+      held.forEach((element) => { element.inert = false; });
+      held = [];
+      document.documentElement.style.overflow = savedOverflow;
+      tap.focus();
+    }
+
+    function apply() {
+      if (!entered) { close(); return; } // nothing typed, so keep the current tempo
+      const tempo = parseInt(entered, 10);
+      if (tempo < MIN || tempo > MAX) {
+        message.textContent = tempo + ' is out of range. Try ' + MIN + ' to ' + MAX + '.';
+        message.classList.add('bad');
+        screen.classList.remove('bad');
+        void screen.offsetWidth; // lets the shake restart
+        screen.classList.add('bad');
+        return;
+      }
+      slider.value = String(tempo);
+      // The site's own slider code listens for these, so the number and the metronome follow along
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+      slider.dispatchEvent(new Event('change', { bubbles: true }));
+      readout.textContent = slider.value;
+      close();
+    }
+
+    // Runs in the capture phase so the site's own keyboard shortcuts (valves, etc.) don't fire underneath
+    function handleKeydown(event) {
+      if (overlay.hidden) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return; // leave browser shortcuts alone
+      event.stopPropagation();
+      const key = event.key;
+      if (key === 'Tab' || key === ' ') return; // Space presses whichever key is focused
+      if (/^[0-9]$/.test(key)) addDigit(key);
+      else if (key === 'Backspace' || key === 'Delete') deleteDigit();
+      else if (key === 'Enter') apply();
+      else if (key === 'Escape') close();
+      else return;
+      event.preventDefault();
+    }
+
+    tap.addEventListener('click', open);
+    overlay.addEventListener('click', (event) => {
+      if (event.target === overlay) { close(); return; } // tapping outside the card closes it
+      const button = event.target.closest('button');
+      if (!button) return;
+      const key = button.dataset.key;
+      if (key === 'DEL') deleteDigit();
+      else if (key === 'SET') apply();
+      else if (key === 'CLOSE') close();
+      else addDigit(key);
+    });
+    document.addEventListener('keydown', handleKeydown, true);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMetronomeKeypad);
+  else setUpMetronomeKeypad();
+})();

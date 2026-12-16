@@ -355,20 +355,19 @@ window.MEL_API = '';
 /* ------------------------------------------------------------------
    Page order
    Moves the Practice tools plate (metronome and tuning tones) to the top, right under the title,
-   with the "On the stand" section right below it, above the instrument index and setup guides.
+   with the "On the stand" section right below it (the instrument index and setup guide sit inside that section, under Mel).
    The side menu is reordered and renumbered to match, so Tools is 01.
    Delete this whole block to put everything back where it was.
 ------------------------------------------------------------------- */
 (function () {
   const tools = document.getElementById('tools');
   const bench = document.getElementById('bench');
-  const instrumentIndex = document.querySelector('main .index');
   const nav = document.querySelector('nav.tabs');
-  if (!tools || !instrumentIndex || !nav) return;
+  if (!tools || !bench || !nav) return;
 
-  const main = instrumentIndex.parentNode;
-  main.insertBefore(tools, instrumentIndex);
-  if (bench) main.insertBefore(bench, instrumentIndex);
+  // Tools goes right above the "On the stand" section, which sits under the title.
+  // (The instrument index and setup guide now live inside "On the stand", under Mel.)
+  bench.parentNode.insertBefore(tools, bench);
 
   const toolsLink = nav.querySelector('a[href="#tools"]');
   const firstLink = nav.querySelector('a:not(.brand)');

@@ -519,12 +519,22 @@ sqstart();sqf=true;
 
 
 /* ---------- Metronome & tuning tones ---------- */
+/* Louder metronome click. A short square-wave beep at 2 to 3 kHz, where earbuds and ears are most sensitive and band music
+   has the least going on. It holds full strength for about 35 ms (the old click faded in about 10 ms), peaks at 0.8 of full
+   scale (the old one was 0.35) and is softened a little above 6 kHz, so it is much easier to hear but cannot spike or clip.
+   Beat 1 is higher than the rest. */
+let mClk=null;
+function loudClick(c,t,accent){
+  if(!mClk||mClk.c!==c){const f=c.createBiquadFilter();f.type='lowpass';f.frequency.value=6000;f.connect(c.destination);mClk={c,f}}
+  const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=accent?2400:1800;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.8,t+.002);g.gain.setValueAtTime(.8,t+.035);g.gain.exponentialRampToValueAtTime(.001,t+.09);
+  o.connect(g);g.connect(mClk.f);o.start(t);o.stop(t+.1)}
 let mt=0;
 $('#bpm').oninput=()=>$('#bpmv').textContent=$('#bpm').value;
 $('#met').onclick=e=>{const b=e.currentTarget;
   if(mt){clearInterval(mt);mt=0;b.textContent='Start';b.setAttribute('aria-pressed','false');$('#beat').textContent='–';return}
   const c=cx();let nx=c.currentTime+.05,n=0;b.textContent='Stop';b.setAttribute('aria-pressed','true');
-  mt=setInterval(()=>{while(nx<c.currentTime+.15){const k=n%+$('#bpb').value;tone(k?800:1200,nx,.06,.35,'square');setTimeout(()=>{if(mt)$('#beat').textContent=k+1},Math.max(0,(nx-c.currentTime)*1000));nx+=60/+$('#bpm').value;n++}},25)};
+  mt=setInterval(()=>{while(nx<c.currentTime+.15){const k=n%+$('#bpb').value;loudClick(c,nx,!k);setTimeout(()=>{if(mt)$('#beat').textContent=k+1},Math.max(0,(nx-c.currentTime)*1000));nx+=60/+$('#bpm').value;n++}},25)};
 /* Tuning tones: pick a sound, then hold a concert pitch. Each sound has an octave shift so a tuba is not squeaking up at B♭4. */
 const DS=[['Piano','acoustic_grand_piano',0,1],['Trumpet','trumpet',0,0],['Trombone','trombone',-12,0],['Tuba','tuba',-24,0],['French horn','french_horn',-12,0],['Clarinet','clarinet',0,0],['Flute','flute',0,0],['Alto sax','alto_sax',0,0],['Violin','violin',0,0],['Plain tone (sine)','',0,0]];
 $('#tsnd').innerHTML=DS.map((d,i)=>`<option value="${i}">${d[0]}</option>`).join('');

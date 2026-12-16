@@ -878,3 +878,169 @@ window.MEL_API = '';
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMetronomeKeypad);
   else setUpMetronomeKeypad();
 })();
+/* ------------------------------------------------------------------
+   Metronome sounds
+   Adds a "Click sound" drop-down under "Beats per bar" so you can pick what the metronome sounds like:
+   Classic click (the original), Woodblock, Clave, Cowbell, Beep or Hi-hat. Every sound is made right in
+   the browser, so there is nothing to download. Beat 1 of each bar is higher or stronger than the rest.
+   Picking a sound plays a quick two-beat preview (unless the metronome is running, in which case it
+   switches on the next beat). The choice is remembered on that device.
+   Delete this whole block to go back to the single click sound.
+------------------------------------------------------------------- */
+(function () {
+  const SAVE_KEY = 'mb-met-sound';
+  const SOUNDS = [
+    ['click', 'Classic click'],
+    ['wood', 'Woodblock'],
+    ['clave', 'Clave'],
+    ['cowbell', 'Cowbell'],
+    ['beep', 'Beep'],
+    ['hat', 'Hi-hat']
+  ];
+
+  function setUpMetronomeSounds() {
+    const startButton = document.getElementById('met');
+    const beatsSelect = document.getElementById('bpb');
+    // app.js defines loudClick; this block runs after it, so it can swap in a version that knows about sounds
+    const originalClick = window.loudClick;
+    if (!startButton || !beatsSelect || typeof originalClick !== 'function' || document.getElementById('msnd')) return;
+
+    // ----- the drop-down, built the same way as "Beats per bar" -----
+    const row = startButton.parentNode;
+    const label = document.createElement('label');
+    label.htmlFor = 'msnd';
+    label.style.marginTop = '12px';
+    label.textContent = 'Click sound';
+    const select = document.createElement('select');
+    select.id = 'msnd';
+    select.innerHTML = SOUNDS.map(([id, name]) => '<option value="' + id + '">' + name + '</option>').join('');
+    row.parentNode.insertBefore(label, row);
+    row.parentNode.insertBefore(select, row);
+
+    try {
+      const saved = localStorage.getItem(SAVE_KEY);
+      if (saved && SOUNDS.some(([id]) => id === saved)) select.value = saved;
+    } catch (error) { /* storage blocked, so it just starts on Classic click */ }
+
+    // ----- the sounds -----
+    let noise = null;
+    let noiseFor = null;
+    function noiseBuffer(c) {
+      if (!noise || noiseFor !== c) {
+        noise = c.createBuffer(1, Math.floor(c.sampleRate * 0.3), c.sampleRate);
+        const data = noise.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        noiseFor = c;
+      }
+      return noise;
+    }
+
+    // A volume envelope: quick rise, optional hold, then a fade to silence. Peaks stay under 1 so nothing clips.
+    function envelope(c, t, peak, hold, end) {
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.002);
+      if (hold > 0) gain.gain.setValueAtTime(peak, t + 0.002 + hold);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + end);
+      gain.connect(c.destination);
+      return gain;
+    }
+
+    function tone(c, type, freq, t, end, target) {
+      const osc = c.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.connect(target);
+      osc.start(t);
+      osc.stop(t + end + 0.02);
+    }
+
+    const PLAY = {
+      // Warm, round knock with a quick-fading overtone
+      wood(c, t, accent) {
+        const f = accent ? 900 : 700;
+        const out = envelope(c, t, 0.7, 0, 0.13);
+        tone(c, 'sine', f, t, 0.13, out);
+        const over = c.createGain();
+        over.gain.value = 0.3;
+        over.connect(out);
+        tone(c, 'sine', f * 2.4, t, 0.13, over);
+      },
+      // Bright, sharp tap
+      clave(c, t, accent) {
+        const f = accent ? 2900 : 2300;
+        const out = envelope(c, t, 0.6, 0.004, 0.09);
+        tone(c, 'sine', f, t, 0.09, out);
+        const over = c.createGain();
+        over.gain.value = 0.35;
+        over.connect(out);
+        tone(c, 'sine', f * 2.01, t, 0.09, over);
+      },
+      // Two square waves through a band-pass filter, like a drum machine cowbell
+      cowbell(c, t, accent) {
+        const filter = c.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 900;
+        filter.Q.value = 0.8;
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0, t);
+        gain.gain.linearRampToValueAtTime(0.9, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.25, t + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        filter.connect(gain);
+        gain.connect(c.destination);
+        const mix = c.createGain();
+        mix.gain.value = 0.5;
+        mix.connect(filter);
+        tone(c, 'square', accent ? 659 : 587, t, 0.32, mix);
+        tone(c, 'square', accent ? 988 : 845, t, 0.32, mix);
+      },
+      // Plain electronic beep
+      beep(c, t, accent) {
+        const out = envelope(c, t, 0.8, 0.055, 0.09);
+        tone(c, 'sine', accent ? 1500 : 1000, t, 0.09, out);
+      },
+      // A short burst of high-frequency noise. Beat 1 rings a little longer.
+      hat(c, t, accent) {
+        const source = c.createBufferSource();
+        source.buffer = noiseBuffer(c);
+        const filter = c.createBiquadFilter();
+        filter.type = 'highpass';
+        filter.frequency.value = accent ? 6000 : 7000;
+        const end = accent ? 0.14 : 0.06;
+        const out = envelope(c, t, 0.9, 0, end);
+        source.connect(filter);
+        filter.connect(out);
+        source.start(t);
+        source.stop(t + end + 0.02);
+      }
+    };
+
+    // app.js calls loudClick(audioContext, time, isBeatOne) for every beat, so this is all that has to change
+    window.loudClick = function (c, t, accent) {
+      const play = PLAY[select.value];
+      if (play) play(c, t, accent);
+      else originalClick(c, t, accent);
+    };
+
+    function preview() {
+      if (startButton.getAttribute('aria-pressed') === 'true') return; // running, so the next beat is the preview
+      try {
+        const c = typeof cx === 'function' ? cx() : null;
+        if (!c) return;
+        const t = c.currentTime + 0.03;
+        window.loudClick(c, t, true);
+        window.loudClick(c, t + 0.4, false);
+      } catch (error) { /* no audio available, nothing to preview */ }
+    }
+
+    select.addEventListener('change', () => {
+      try { localStorage.setItem(SAVE_KEY, select.value); } catch (error) { /* ignore */ }
+      preview();
+      select.blur();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMetronomeSounds);
+  else setUpMetronomeSounds();
+})();

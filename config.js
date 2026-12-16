@@ -1059,53 +1059,31 @@ window.MEL_API = '';
     // The CSS vars come from the site's stylesheet; the fallbacks keep it readable if they're missing.
     const style = document.createElement('style');
     style.textContent = `
-      .beat-light {
+            .beat-light {
         display: inline-block;
         flex: none;
-        width: 10px;
-        height: 10px;
-        margin-left: 12px;
+        width: 24px;
+        height: 24px;
+        margin-left: 16px;
         border-radius: 50%;
         background: var(--blue, #2f6bff);
-        box-shadow: 0 0 8px 1px var(--blue, #2f6bff);
+        box-shadow: 0 0 22px 6px var(--blue, #2f6bff);
         opacity: 0;
         vertical-align: middle;
         pointer-events: none;
       }
       .beat-light.flash {
-        animation: beatflash .2s ease-out;
+        animation: beatflash .3s ease-out;
       }
       .beat-light.flash.first {
         animation-name: beatflash1;
+        animation-duration: .4s;
       }
       @keyframes beatflash {
-        0%   { opacity: .8; transform: scale(1); }
-        100% { opacity: 0;  transform: scale(.6); }
+        0%   { opacity: 1; transform: scale(1.1); }
+        100% { opacity: 0; transform: scale(.5); }
       }
       @keyframes beatflash1 {
-        0%   { opacity: 1; transform: scale(1.5); box-shadow: 0 0 12px 3px var(--blue, #2f6bff); }
-        100% { opacity: 0; transform: scale(.7); }
+        0%   { opacity: 1; transform: scale(1.8); box-shadow: 0 0 36px 12px var(--blue, #2f6bff); }
+        100% { opacity: 0; transform: scale(.6); }
       }
-    `;
-    document.head.appendChild(style);
-
-    const light = document.createElement('span');
-    light.id = 'beat-light';
-    light.className = 'beat-light';
-    light.setAttribute('aria-hidden', 'true');
-    beat.insertAdjacentElement('afterend', light);
-
-    // app.js writes the beat number into #beat each time a beat lands, so watching it keeps the light in sync
-    new MutationObserver(() => {
-      const n = parseInt(beat.textContent, 10);
-      if (Number.isNaN(n)) return; // shows a dash when stopped, so no flash
-      light.classList.remove('flash', 'first');
-      void light.offsetWidth; // lets the animation restart on every beat
-      light.classList.add('flash');
-      if (n === 1) light.classList.add('first');
-    }).observe(beat, { childList: true, characterData: true, subtree: true });
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpBeatFlash);
-  else setUpBeatFlash();
-})();

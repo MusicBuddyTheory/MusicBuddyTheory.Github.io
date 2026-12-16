@@ -5,6 +5,18 @@ window.MEL_API = '';
 
 
 /* ------------------------------------------------------------------
+   No double-tap zoom
+   Tapping a button twice quickly just presses it twice instead of zooming the page in.
+   Pinch-to-zoom still works. Delete this whole block to bring double-tap zoom back.
+------------------------------------------------------------------- */
+(function () {
+  const style = document.createElement('style');
+  style.textContent = '* { touch-action: manipulation; }';
+  document.head.appendChild(style);
+})();
+
+
+/* ------------------------------------------------------------------
    Front code screen
    Visitors must enter one of 12 five-digit codes before they can see the site. Once a code is
    accepted, that browser stays unlocked for 30 days. The codes are stored scrambled with a slow
@@ -360,6 +372,7 @@ window.MEL_API = '';
    Delete this whole block to put everything back where it was.
 ------------------------------------------------------------------- */
 (function () {
+  try {
   const tools = document.getElementById('tools');
   const bench = document.getElementById('bench');
   const nav = document.querySelector('nav.tabs');
@@ -378,6 +391,9 @@ window.MEL_API = '';
     const number = link.querySelector('i');
     if (number) number.textContent = String(index + 1).padStart(2, '0');
   });
+  } catch (error) {
+    // Never let this block stop the rest of the file from running.
+  }
 })();
 
 

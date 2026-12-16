@@ -1044,3 +1044,68 @@ window.MEL_API = '';
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMetronomeSounds);
   else setUpMetronomeSounds();
 })();
+/* ------------------------------------------------------------------
+   Metronome beat flash
+   A small blue light sits beside the counting number and flashes on every beat. Beat 1 of the bar
+   flashes a little bigger and brighter than the rest. It flashes exactly when the number changes,
+   so it always lines up with what you see and hear. Nothing shows when the metronome is stopped.
+   Delete this whole block to remove the light.
+------------------------------------------------------------------- */
+(function () {
+  function setUpBeatFlash() {
+    const beat = document.getElementById('beat');
+    if (!beat || document.getElementById('beat-light')) return;
+
+    // The CSS vars come from the site's stylesheet; the fallbacks keep it readable if they're missing.
+    const style = document.createElement('style');
+    style.textContent = `
+      .beat-light {
+        display: inline-block;
+        flex: none;
+        width: 10px;
+        height: 10px;
+        margin-left: 12px;
+        border-radius: 50%;
+        background: var(--blue, #2f6bff);
+        box-shadow: 0 0 8px 1px var(--blue, #2f6bff);
+        opacity: 0;
+        vertical-align: middle;
+        pointer-events: none;
+      }
+      .beat-light.flash {
+        animation: beatflash .2s ease-out;
+      }
+      .beat-light.flash.first {
+        animation-name: beatflash1;
+      }
+      @keyframes beatflash {
+        0%   { opacity: .8; transform: scale(1); }
+        100% { opacity: 0;  transform: scale(.6); }
+      }
+      @keyframes beatflash1 {
+        0%   { opacity: 1; transform: scale(1.5); box-shadow: 0 0 12px 3px var(--blue, #2f6bff); }
+        100% { opacity: 0; transform: scale(.7); }
+      }
+    `;
+    document.head.appendChild(style);
+
+    const light = document.createElement('span');
+    light.id = 'beat-light';
+    light.className = 'beat-light';
+    light.setAttribute('aria-hidden', 'true');
+    beat.insertAdjacentElement('afterend', light);
+
+    // app.js writes the beat number into #beat each time a beat lands, so watching it keeps the light in sync
+    new MutationObserver(() => {
+      const n = parseInt(beat.textContent, 10);
+      if (Number.isNaN(n)) return; // shows a dash when stopped, so no flash
+      light.classList.remove('flash', 'first');
+      void light.offsetWidth; // lets the animation restart on every beat
+      light.classList.add('flash');
+      if (n === 1) light.classList.add('first');
+    }).observe(beat, { childList: true, characterData: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpBeatFlash);
+  else setUpBeatFlash();
+})();

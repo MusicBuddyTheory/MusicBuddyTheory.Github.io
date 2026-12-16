@@ -123,14 +123,14 @@
 <div class="page">
 <nav class="tabs" aria-label="Primary">
 <a class="brand" href="#top" aria-label="Music Buddy Theory, home"><svg class="lm" width="36" height="36" aria-hidden="true"><use href="#logo-mark"/></svg><div class="wm"><b>MUSIC BUDDY</b><i>THEORY</i></div></a>
-<a href="#guides"><i>01</i><span>Guides</span></a>
-<a href="#scales"><i>02</i><span>Scales</span></a>
-<a href="#fingerings"><i>03</i><span>Fingerings</span></a>
-<a href="#playpage"><i>04</i><span>Play</span></a>
-<a class="x" href="#cardspost"><i>05</i><span>Cards</span></a>
-<a href="#theory"><i>06</i><span>Quiz</span></a>
-<a class="x" href="#sight"><i>07</i><span>Sight-reading</span></a>
-<a href="#tools"><i>08</i><span>Tools</span></a>
+<a href="#tools"><i>01</i><span>Tools</span></a>
+<a href="#guides"><i>02</i><span>Guides</span></a>
+<a href="#scales"><i>03</i><span>Scales</span></a>
+<a href="#fingerings"><i>04</i><span>Fingerings</span></a>
+<a href="#playpage"><i>05</i><span>Play</span></a>
+<a class="x" href="#cardspost"><i>06</i><span>Cards</span></a>
+<a href="#theory"><i>07</i><span>Quiz</span></a>
+<a class="x" href="#sight"><i>08</i><span>Sight-reading</span></a>
 <a href="#shop"><i>09</i><span class="lg">Products for music</span><span class="sh">Shop</span></a>
 </nav>
 <div class="col">
@@ -155,6 +155,22 @@
   </dl>
 </section>
 
+
+<article class="post" id="tools">
+  <header class="ph"><span class="av sm"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-clock"/></svg></span><div><b>Practice tools</b><span class="s">Metronome and tuning tones</span></div></header>
+  <div class="pad"><div class="grid">
+    <div class="box"><b>Metronome</b>
+      <label for="bpm" style="margin-top:14px"><output id="bpmv">90</output> BPM</label><input id="bpm" type="range" min="40" max="208" value="90">
+      <label for="bpb" style="margin-top:12px">Beats per bar</label><select id="bpb"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+      <div class="row" style="margin-top:16px"><button class="btn" id="met" aria-pressed="false">Start</button><span id="beat" aria-hidden="true">–</span></div>
+    </div>
+    <div class="box"><b>Tuning tones</b><p class="mut">Pick a sound, then select a concert pitch to hold it. Select it again to stop.</p>
+      <label for="tsnd" style="margin-top:12px">Sound<select id="tsnd"></select></label>
+      <p class="mut" id="tstat" role="status"></p>
+      <div id="drone" class="row" style="margin-top:10px"><button class="btn" aria-pressed="false" data-m="70">B♭</button><button class="btn" aria-pressed="false" data-m="69">A</button><button class="btn" aria-pressed="false" data-m="65">F</button><button class="btn" aria-pressed="false" data-m="63">E♭</button></div>
+    </div>
+  </div></div>
+</article>
 
 <section class="bench" id="bench" aria-labelledby="bench-h">
   <div class="bhead"><h2 id="bench-h" >On the stand</h2></div>
@@ -306,21 +322,6 @@
   </div>
 </article>
 
-<article class="post" id="tools">
-  <header class="ph"><span class="av sm"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-clock"/></svg></span><div><b>Practice tools</b><span class="s">Metronome and tuning tones</span></div></header>
-  <div class="pad"><div class="grid">
-    <div class="box"><b>Metronome</b>
-      <label for="bpm" style="margin-top:14px"><output id="bpmv">90</output> BPM</label><input id="bpm" type="range" min="40" max="208" value="90">
-      <label for="bpb" style="margin-top:12px">Beats per bar</label><select id="bpb"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
-      <div class="row" style="margin-top:16px"><button class="btn" id="met" aria-pressed="false">Start</button><span id="beat" aria-hidden="true">–</span></div>
-    </div>
-    <div class="box"><b>Tuning tones</b><p class="mut">Pick a sound, then select a concert pitch to hold it. Select it again to stop.</p>
-      <label for="tsnd" style="margin-top:12px">Sound<select id="tsnd"></select></label>
-      <p class="mut" id="tstat" role="status"></p>
-      <div id="drone" class="row" style="margin-top:10px"><button class="btn" aria-pressed="false" data-m="70">B♭</button><button class="btn" aria-pressed="false" data-m="69">A</button><button class="btn" aria-pressed="false" data-m="65">F</button><button class="btn" aria-pressed="false" data-m="63">E♭</button></div>
-    </div>
-  </div></div>
-</article>
 
 <article class="post" id="shop">
   <header class="ph"><span class="av sm"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><use href="#i-keys"/></svg></span><div><b>Products for music</b><span class="s">Gear that band students actually use</span></div></header>
@@ -342,7 +343,7 @@
   <div id="chips"></div>
   <form id="f"><input id="q" type="text" aria-label="Your question" placeholder="Ask Mel a music question" autocomplete="off"><button class="btn">Send</button></form>
 </aside>
-<script src="config.js?v=8"></script>
+<script src="config.js?v=9"></script>
 <script src="brain.js?v=8"></script>
 <script src="questions.js?v=8"></script>
 <script src="products.js?v=8"></script>

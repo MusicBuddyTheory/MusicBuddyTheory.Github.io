@@ -1087,3 +1087,26 @@ window.MEL_API = '';
         0%   { opacity: 1; transform: scale(1.8); box-shadow: 0 0 36px 12px var(--blue, #2f6bff); }
         100% { opacity: 0; transform: scale(.6); }
       }
+    `;
+    document.head.appendChild(style);
+
+    const light = document.createElement('span');
+    light.id = 'beat-light';
+    light.className = 'beat-light';
+    light.setAttribute('aria-hidden', 'true');
+    beat.insertAdjacentElement('afterend', light);
+
+    // app.js writes the beat number into #beat each time a beat lands, so watching it keeps the light in sync
+    new MutationObserver(() => {
+      const n = parseInt(beat.textContent, 10);
+      if (Number.isNaN(n)) return; // shows a dash when stopped, so no flash
+      light.classList.remove('flash', 'first');
+      void light.offsetWidth; // lets the animation restart on every beat
+      light.classList.add('flash');
+      if (n === 1) light.classList.add('first');
+    }).observe(beat, { childList: true, characterData: true, subtree: true });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpBeatFlash);
+  else setUpBeatFlash();
+})();

@@ -1,11 +1,12 @@
 /* ------------------------------------------------------------------
    Metronome sounds
-   Adds a "Click sound" drop-down under "Beats per bar" with 14 sounds: Classic click (the original),
-   Woodblock, Clave, Cowbell, Beep, Hi-hat, Kick drum, Snare, Rimshot, Shaker, Bell, Synth pluck,
-   Bubble pop and Laser zap. Every sound is made in the browser, so nothing downloads.
-   Beat 1 of each bar is higher or stronger than the rest. The sounds use richer bodies, filtered
-   noise and soft attacks so they sound warmer and fuller, and all run through a built-in limiter,
-   so they're loud and clear but can't spike or crackle in earbuds.
+   Adds a "Click sound" drop-down under "Beats per bar" with 9 sounds: Old-timey metronome,
+   Classic click (the original), Woodblock, Cowbell, Beep, Hi-hat, Kick drum, Snare and Bell.
+   Every sound is made in the browser, so nothing downloads.
+   Beat 1 of each bar is higher or stronger than the rest. The sounds use short noise bursts and
+   ringing parts (like the real object's parts) so wood sounds woody, metal sounds metallic and
+   drums sound like drums. All run through a built-in limiter, so they're loud and clear but
+   can't spike or crackle in earbuds.
    Picking a sound plays a quick two-beat preview (unless the metronome is running, in which case it
    switches on the next beat). The choice is remembered on that device.
    Delete this whole block to go back to the single click sound.
@@ -13,20 +14,15 @@
 (function () {
   const SAVE_KEY = 'mb-met-sound';
   const SOUNDS = [
+    ['metronome', 'Old-timey metronome'],
     ['click', 'Classic click'],
     ['wood', 'Woodblock'],
-    ['clave', 'Clave'],
     ['cowbell', 'Cowbell'],
     ['beep', 'Beep'],
     ['hat', 'Hi-hat'],
     ['kick', 'Kick drum'],
     ['snare', 'Snare'],
-    ['rim', 'Rimshot'],
-    ['shaker', 'Shaker'],
-    ['bell', 'Bell'],
-    ['pluck', 'Synth pluck'],
-    ['bubble', 'Bubble pop'],
-    ['zap', 'Laser zap']
+    ['bell', 'Bell']
   ];
 
   function setUpMetronomeSounds() {
@@ -144,173 +140,132 @@
       return gain;
     }
 
+    // One ringing part of a sound: a quick rise, then a natural fade. Used for wood, metal and drums.
+    function ping(c, t, freq, end, gainValue, target) {
+      const osc = c.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gainValue, t + 0.0015);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + end);
+      osc.connect(g);
+      g.connect(target);
+      osc.start(t);
+      osc.stop(t + end + 0.02);
+    }
+
     const PLAY = {
-      // Warm, round wooden knock with a short noise tap on the front
+      // Old-timey clockwork metronome: a sharp "tick" from the steel spring and a small wooden box
+      metronome(c, t, a, v) {
+        const f = a ? 2350 : 1780;
+        const g = envelope(c, t, 1.05, 0, 0.06, v);
+        ping(c, t, f, 0.05, 1.0, g);
+        ping(c, t, f * 1.52, 0.032, 0.5, g);
+        ping(c, t, f * 2.3, 0.02, 0.3, g);
+        const body = envelope(c, t, 0.5, 0, 0.07, v);
+        ping(c, t, a ? 430 : 360, 0.07, 1.0, body);
+        ping(c, t, a ? 880 : 760, 0.045, 0.45, body);
+        puff(c, t, 0.012, 'bandpass', a ? 5200 : 4400, 2.0, 0.9, v);
+        puff(c, t, 0.006, 'highpass', 6000, 0.7, 0.35, v);
+      },
+      // Woodblock: a hollow wooden "tok" with inharmonic knock modes and a short stick click
       wood(c, t, a, v) {
-        const f = a ? 920 : 730;
-        const g = envelope(c, t, 1.05, 0, 0.11, v);
-        tone(c, 'sine', f, t, 0.11, g);
-        tone(c, 'sine', f * 2.76, t, 0.07, partial(c, 0.22, g));
-        tone(c, 'triangle', f * 5.4, t, 0.035, partial(c, 0.12, g));
-        puff(c, t, 0.018, 'bandpass', 1800, 1.2, 0.55, v);
+        const f = a ? 910 : 720;
+        const g = envelope(c, t, 1.0, 0, 0.09, v);
+        ping(c, t, f, 0.09, 1.0, g);
+        ping(c, t, f * 1.62, 0.06, 0.5, g);
+        ping(c, t, f * 2.48, 0.035, 0.32, g);
+        ping(c, t, f * 3.4, 0.022, 0.16, g);
+        puff(c, t, 0.022, 'bandpass', 1900, 1.6, 0.85, v);
+        puff(c, t, 0.008, 'highpass', 3800, 0.7, 0.3, v);
       },
-      // Bright, sharp tap with a little wooden body under it
-      clave(c, t, a, v) {
-        const f = a ? 2900 : 2350;
-        const g = envelope(c, t, 0.95, 0.004, 0.085, v);
-        tone(c, 'sine', f, t, 0.085, g);
-        tone(c, 'sine', f * 2.01, t, 0.05, partial(c, 0.3, g));
-        puff(c, t, 0.012, 'highpass', 5000, 0.7, 0.5, v);
-      },
-      // Drum-machine cowbell: two detuned squares through a band-pass, with a click
+      // Cowbell: clanky metal with two strong ringing modes and a short stick click
       cowbell(c, t, a, v) {
-        const filter = c.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = a ? 1600 : 1350;
-        filter.Q.value = 1.4;
-        const gain = c.createGain();
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(1.25 * v, t + 0.002);
-        gain.gain.exponentialRampToValueAtTime(0.45 * v, t + 0.06);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
-        filter.connect(gain);
-        gain.connect(out(c));
-        const mix = partial(c, 0.55, filter);
-        tone(c, 'square', a ? 659 : 587, t, 0.38, mix);
-        tone(c, 'square', a ? 988 : 845, t, 0.38, mix);
-        puff(c, t, 0.02, 'bandpass', 2600, 1.2, 0.5, v);
+        const f = a ? 610 : 525;
+        const g = envelope(c, t, 0.9, 0, 0.3, v);
+        ping(c, t, f, 0.3, 1.0, g);
+        ping(c, t, f * 1.48, 0.25, 0.8, g);
+        ping(c, t, f * 2.31, 0.16, 0.45, g);
+        ping(c, t, f * 3.14, 0.09, 0.28, g);
+        ping(c, t, f * 4.25, 0.05, 0.16, g);
+        tone(c, 'square', f, t, 0.18, partial(c, 0.1, g));
+        puff(c, t, 0.02, 'bandpass', 2900, 1.5, 0.7, v);
       },
-      // Clean electronic beep with a soft body and a touch of warmth
+      // Beep: a clean electronic tone with a soft top and a little body
       beep(c, t, a, v) {
-        const g = envelope(c, t, 0.95, 0.05, 0.09, v);
+        const g = envelope(c, t, 0.95, 0.045, 0.09, v);
         tone(c, 'sine', a ? 1480 : 990, t, 0.09, g);
-        tone(c, 'triangle', a ? 2960 : 1980, t, 0.06, partial(c, 0.12, g));
-        tone(c, 'sine', a ? 740 : 495, t, 0.09, partial(c, 0.18, g));
+        tone(c, 'sine', a ? 740 : 495, t, 0.09, partial(c, 0.2, g));
+        tone(c, 'triangle', a ? 2960 : 1980, t, 0.05, partial(c, 0.08, g));
       },
-      // Crisp hi-hat: bright noise through a high-pass with a little sparkle up top
+      // Hi-hat: a tight metallic "ts" of bright noise with a short ring from the cymbals
       hat(c, t, a, v) {
         const source = c.createBufferSource();
         source.buffer = noiseBuffer(c);
         const hp = c.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.value = a ? 6200 : 7400;
+        hp.frequency.value = a ? 6800 : 7800;
         hp.Q.value = 0.7;
         const peak = c.createBiquadFilter();
         peak.type = 'peaking';
-        peak.frequency.value = 9500;
+        peak.frequency.value = 10000;
         peak.Q.value = 1.2;
-        peak.gain.value = 5;
-        const end = a ? 0.13 : 0.055;
-        const g = envelope(c, t, 1.2, 0, end, v);
+        peak.gain.value = 6;
+        const end = a ? 0.11 : 0.045;
+        const g = envelope(c, t, 1.15, 0, end, v);
         source.connect(hp);
         hp.connect(peak);
         peak.connect(g);
         source.start(t);
         source.stop(t + end + 0.02);
+        const ring = envelope(c, t, 0.16, 0, end, v);
+        ping(c, t, a ? 8300 : 9100, end, 1.0, ring);
+        ping(c, t, a ? 10400 : 11200, end, 0.7, ring);
       },
-      // Deep thump with a beater knock and a tiny click so it still cuts through
+      // Kick drum: a deep thump from the skin, a beater knock and a tiny click
       kick(c, t, a, v) {
-        const g = envelope(c, t, 1.5, 0, 0.3, v);
-        sweep(c, 'sine', a ? 185 : 155, 46, t, 0.11, 0.3, g);
-        const g2 = envelope(c, t, 0.35, 0, 0.05, v);
-        tone(c, 'triangle', a ? 330 : 270, t, 0.05, g2);
-        puff(c, t, 0.018, 'bandpass', 3200, 1.1, 0.55, v);
+        const g = envelope(c, t, 1.45, 0, 0.32, v);
+        sweep(c, 'sine', a ? 170 : 145, 46, t, 0.1, 0.32, g);
+        const g2 = envelope(c, t, 0.3, 0, 0.06, v);
+        sweep(c, 'sine', a ? 360 : 300, 120, t, 0.05, 0.06, g2);
+        puff(c, t, 0.016, 'bandpass', 3000, 1.1, 0.5, v);
       },
-      // Snare: short drum body with band-limited noise wires on top
+      // Snare: two drum-shell thumps with a burst of buzzy snare wires on top
       snare(c, t, a, v) {
-        const g = envelope(c, t, 0.9, 0, 0.12, v);
-        sweep(c, 'sine', a ? 255 : 205, 150, t, 0.09, 0.12, g);
-        tone(c, 'triangle', a ? 420 : 360, t, 0.06, partial(c, 0.35, g));
+        const body = envelope(c, t, 0.85, 0, 0.11, v);
+        sweep(c, 'sine', a ? 260 : 210, a ? 180 : 150, t, 0.08, 0.11, body);
+        ping(c, t, a ? 340 : 290, 0.08, 0.5, body);
         const source = c.createBufferSource();
         source.buffer = noiseBuffer(c);
         const bp = c.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = 3400;
-        bp.Q.value = 0.7;
+        bp.frequency.value = a ? 3600 : 3100;
+        bp.Q.value = 0.6;
         const hp = c.createBiquadFilter();
         hp.type = 'highpass';
-        hp.frequency.value = 1200;
-        const end = a ? 0.21 : 0.15;
-        const ng = envelope(c, t, 1.15, 0, end, v);
+        hp.frequency.value = 1500;
+        const end = a ? 0.24 : 0.17;
+        const ng = envelope(c, t, 1.1, 0, end, v);
         source.connect(hp);
         hp.connect(bp);
         bp.connect(ng);
         source.start(t);
         source.stop(t + end + 0.02);
       },
-      // Sharp "tock" from the rim of a drum, with a woody body
-      rim(c, t, a, v) {
-        const g = envelope(c, t, 0.9, 0, 0.05, v);
-        tone(c, 'sine', a ? 2050 : 1720, t, 0.05, g);
-        tone(c, 'triangle', a ? 410 : 340, t, 0.035, partial(c, 0.35, g));
-        puff(c, t, 0.03, 'bandpass', 3000, 1.5, 1.0, v);
-      },
-      // Soft swish that swells in, like a shaker or maraca
-      shaker(c, t, a, v) {
-        const source = c.createBufferSource();
-        source.buffer = noiseBuffer(c);
-        const filter = c.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.value = a ? 5600 : 6600;
-        filter.Q.value = 1.2;
-        const hp = c.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.value = 2500;
-        const end = a ? 0.15 : 0.1;
-        const gain = c.createGain();
-        gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime((a ? 1.35 : 1.05) * v, t + 0.022);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + end);
-        gain.connect(out(c));
-        source.connect(filter);
-        filter.connect(hp);
-        hp.connect(gain);
-        source.start(t);
-        source.stop(t + end + 0.02);
-      },
-      // Bright ringing bell with a mallet strike
+      // Bell: a struck bell with its low hum and bright ringing overtones
       bell(c, t, a, v) {
-        const f = a ? 2093 : 1568;
-        const g = envelope(c, t, 0.85, 0, 0.75, v);
-        tone(c, 'sine', f, t, 0.75, g);
-        const g2 = envelope(c, t, 0.3, 0, 0.4, v);
-        tone(c, 'sine', f * 2.76, t, 0.4, g2);
-        const g3 = envelope(c, t, 0.14, 0, 0.2, v);
-        tone(c, 'sine', f * 5.4, t, 0.2, g3);
-        const g4 = envelope(c, t, 0.5, 0, 0.012, v);
-        tone(c, 'triangle', f * 4, t, 0.012, g4);
-        puff(c, t, 0.012, 'bandpass', 5000, 1, 0.3, v);
-      },
-      // Buzzy synth note with a light chorus, closing up as it fades
-      pluck(c, t, a, v) {
-        const filter = c.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.Q.value = 2.5;
-        filter.frequency.setValueAtTime(4200, t);
-        filter.frequency.exponentialRampToValueAtTime(650, t + 0.18);
-        const g = envelope(c, t, 0.95, 0, 0.24, v);
-        filter.connect(g);
-        tone(c, 'sawtooth', a ? 660 : 440, t, 0.24, filter);
-        tone(c, 'sawtooth', a ? 663 : 442, t, 0.24, partial(c, 0.35, filter));
-      },
-      // Rising "bloop" with a soft harmonic
-      bubble(c, t, a, v) {
-        const g = envelope(c, t, 1.05, 0, 0.13, v);
-        sweep(c, 'sine', a ? 420 : 330, a ? 1450 : 1150, t, 0.085, 0.13, g);
-        const g2 = envelope(c, t, 0.28, 0, 0.09, v);
-        sweep(c, 'sine', a ? 840 : 660, a ? 2900 : 2300, t, 0.085, 0.09, g2);
-      },
-      // Falling sci-fi "pew" with a touch of square growl
-      zap(c, t, a, v) {
-        const filter = c.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.Q.value = 1.2;
-        filter.frequency.setValueAtTime(6000, t);
-        filter.frequency.exponentialRampToValueAtTime(900, t + 0.12);
-        const g = envelope(c, t, 0.7, 0, 0.14, v);
-        filter.connect(g);
-        sweep(c, 'sawtooth', a ? 3000 : 2400, a ? 420 : 320, t, 0.1, 0.14, filter);
-        sweep(c, 'square', a ? 1500 : 1200, a ? 210 : 160, t, 0.1, 0.14, partial(c, 0.25, filter));
+        const f = a ? 1320 : 1040;
+        const g = envelope(c, t, 0.85, 0, 1.1, v);
+        ping(c, t, f * 0.5, 1.1, 0.4, g);
+        ping(c, t, f, 1.0, 0.85, g);
+        ping(c, t, f * 1.2, 0.7, 0.4, g);
+        ping(c, t, f * 1.5, 0.5, 0.28, g);
+        ping(c, t, f * 2.0, 0.8, 0.5, g);
+        ping(c, t, f * 2.5, 0.4, 0.22, g);
+        ping(c, t, f * 3.0, 0.24, 0.14, g);
+        ping(c, t, f * 4.1, 0.1, 0.1, g);
+        puff(c, t, 0.014, 'bandpass', 4800, 1.2, 0.5, v);
       }
     };
 

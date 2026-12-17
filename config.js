@@ -349,3 +349,24 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpBeatFlash);
   else setUpBeatFlash();
 })();
+
+/* ------------------------------------------------------------------
+   Drawn valves
+   Loads valves.css and valves.js, which draw the valve buttons in the Fingering chart and on the Play page.
+   Delete this whole block to go back to the plain blocks.
+------------------------------------------------------------------- */
+(function () {
+  function loadValves() {
+    if (document.getElementById('vv-css')) return;
+    var link = document.createElement('link');
+    link.id = 'vv-css';
+    link.rel = 'stylesheet';
+    link.href = 'valves.css?v=1';
+    document.head.appendChild(link);
+    var script = document.createElement('script');
+    script.src = 'valves.js?v=1';
+    document.body.appendChild(script);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadValves);
+  else loadValves();
+})();

@@ -504,41 +504,83 @@
     }
 
     const PLAY = {
-      // Old-timey clockwork metronome: a sharp "tick" from the steel spring and a small wooden box
+      // Old-timey clockwork metronome: a dry metal "tick" from the spring, a hollow wooden case and an escapement click
       metronome(c, t, a, v) {
-        const f = a ? 2350 : 1780;
-        const g = envelope(c, t, 1.05, 0, 0.06, v);
-        ping(c, t, f, 0.05, 1.0, g);
-        ping(c, t, f * 1.52, 0.032, 0.5, g);
-        ping(c, t, f * 2.3, 0.02, 0.3, g);
-        const body = envelope(c, t, 0.5, 0, 0.07, v);
-        ping(c, t, a ? 430 : 360, 0.07, 1.0, body);
-        ping(c, t, a ? 880 : 760, 0.045, 0.45, body);
-        puff(c, t, 0.012, 'bandpass', a ? 5200 : 4400, 2.0, 0.9, v);
-        puff(c, t, 0.006, 'highpass', 6000, 0.7, 0.35, v);
+        const f = a ? 2550 : 1950;
+        const g = envelope(c, t, 1.0, 0, 0.045, v);
+        ping(c, t, f, 0.04, 1.0, g);
+        ping(c, t, f * 1.47, 0.028, 0.55, g);
+        ping(c, t, f * 2.16, 0.018, 0.3, g);
+        // hollow wooden case rings for a moment, driven by noise instead of a pure tone
+        const boxSrc = c.createBufferSource();
+        boxSrc.buffer = noiseBuffer(c);
+        const boxFilter = c.createBiquadFilter();
+        boxFilter.type = 'bandpass';
+        boxFilter.frequency.value = a ? 620 : 500;
+        boxFilter.Q.value = 7;
+        const box = envelope(c, t, 1.5, 0, 0.06, v);
+        boxSrc.connect(boxFilter);
+        boxFilter.connect(box);
+        boxSrc.start(t);
+        boxSrc.stop(t + 0.08);
+        // the little steel escapement snaps at the start
+        puff(c, t, 0.01, 'bandpass', a ? 5200 : 4400, 2.2, 0.85, v);
+        puff(c, t, 0.005, 'highpass', 6500, 0.7, 0.3, v);
       },
-      // Woodblock: a hollow wooden "tok" with inharmonic knock modes and a short stick click
+      // Woodblock: a dry, hollow wooden "tok"; most of the sound is a short noisy knock from the cavity
       wood(c, t, a, v) {
-        const f = a ? 910 : 720;
-        const g = envelope(c, t, 1.0, 0, 0.09, v);
-        ping(c, t, f, 0.09, 1.0, g);
-        ping(c, t, f * 1.62, 0.06, 0.5, g);
-        ping(c, t, f * 2.48, 0.035, 0.32, g);
-        ping(c, t, f * 3.4, 0.022, 0.16, g);
-        puff(c, t, 0.022, 'bandpass', 1900, 1.6, 0.85, v);
-        puff(c, t, 0.008, 'highpass', 3800, 0.7, 0.3, v);
+        const f = a ? 880 : 700;
+        // the hollow cavity rings briefly, excited by the stick's noise
+        const cavSrc = c.createBufferSource();
+        cavSrc.buffer = noiseBuffer(c);
+        const cavity = c.createBiquadFilter();
+        cavity.type = 'bandpass';
+        cavity.frequency.value = f;
+        cavity.Q.value = 5.5;
+        const knock = envelope(c, t, 1.7, 0, 0.085, v);
+        cavSrc.connect(cavity);
+        cavity.connect(knock);
+        cavSrc.start(t);
+        cavSrc.stop(t + 0.11);
+        // a little wood tone under it, short so it does not ring like a bell
+        const g = envelope(c, t, 0.4, 0, 0.07, v);
+        ping(c, t, f, 0.07, 1.0, g);
+        ping(c, t, f * 2.35, 0.04, 0.35, g);
+        // stick contact click
+        puff(c, t, 0.016, 'bandpass', 2300, 1.2, 0.75, v);
+        puff(c, t, 0.006, 'highpass', 4300, 0.7, 0.3, v);
       },
-      // Cowbell: clanky metal with two strong ringing modes and a short stick click
+      // Cowbell: two clashing square metal tones, raspy and bent, plus ringing steel and a stick clank
       cowbell(c, t, a, v) {
-        const f = a ? 610 : 525;
-        const g = envelope(c, t, 0.9, 0, 0.3, v);
-        ping(c, t, f, 0.3, 1.0, g);
-        ping(c, t, f * 1.48, 0.25, 0.8, g);
-        ping(c, t, f * 2.31, 0.16, 0.45, g);
-        ping(c, t, f * 3.14, 0.09, 0.28, g);
-        ping(c, t, f * 4.25, 0.05, 0.16, g);
-        tone(c, 'square', f, t, 0.18, partial(c, 0.1, g));
-        puff(c, t, 0.02, 'bandpass', 2900, 1.5, 0.7, v);
+        const f = a ? 587 : 523;
+        // bend the two tones hard so they buzz and clash like struck sheet metal
+        const shaper = c.createWaveShaper();
+        const curve = new Float32Array(1024);
+        for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(4 * (i / 511.5 - 1)) * 0.85;
+        shaper.curve = curve;
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = a ? 1500 : 1300;
+        bp.Q.value = 0.6;
+        const lp = c.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 5200;
+        const g = envelope(c, t, 0.8, 0, 0.28, v);
+        const mix = partial(c, 0.45, shaper);
+        tone(c, 'square', f, t, 0.28, mix);
+        tone(c, 'square', f * 1.48, t, 0.28, mix);
+        tone(c, 'square', f * 0.5, t, 0.2, partial(c, 0.55, mix));
+        shaper.connect(bp);
+        bp.connect(lp);
+        lp.connect(g);
+        // bright steel rings on top
+        const ring = envelope(c, t, 0.4, 0, 0.22, v);
+        ping(c, t, f * 2.31, 0.22, 0.6, ring);
+        ping(c, t, f * 3.14, 0.14, 0.45, ring);
+        ping(c, t, f * 4.25, 0.08, 0.3, ring);
+        // stick hitting the rim
+        puff(c, t, 0.018, 'bandpass', 3200, 1.3, 0.9, v);
+        puff(c, t, 0.008, 'highpass', 5500, 0.7, 0.4, v);
       },
       // Beep: a clean electronic tone with a soft top and a little body
       beep(c, t, a, v) {
@@ -648,6 +690,8 @@
 
     // app.js calls loudClick(audioContext, time, isBeatOne) for every beat, so this is all that has to change
     window.loudClick = function (c, t, accent) {
+      // if the phone paused the sound while hidden, wake it again so the next click is heard
+      if (c.state !== 'running') { try { c.resume(); } catch (error) { /* ignore */ } }
       window.mbClick(c, t, accent, 1);
     };
 
@@ -881,4 +925,67 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMonthlyCounter);
   else setUpMonthlyCounter();
+})();
+
+
+/* ------------------------------------------------------------------
+   Metronome on the lock screen
+   Keeps the metronome going when the phone screen is off. While it runs, the site tells the
+   phone it is playing media, so the phone does not pause the page and shows play/pause buttons
+   on the lock screen. When the page is hidden, app.js also lines up clicks further ahead, so a
+   short timer slowdown does not cause gaps. Delete this whole block to remove it.
+------------------------------------------------------------------- */
+(function () {
+  function setUpScreenOffPlay() {
+    const startButton = document.getElementById('met');
+    if (!startButton || !('mediaSession' in navigator) && !navigator.audioSession) return;
+
+    function isOn() {
+      return startButton.getAttribute('aria-pressed') === 'true';
+    }
+
+    function meta(on) {
+      if (!('mediaSession' in navigator)) return;
+      try {
+        if (typeof MediaMetadata === 'function') {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: 'Metronome',
+            artist: 'Music Buddy Theory',
+            album: 'Practice tools'
+          });
+        }
+        navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
+      } catch (error) { /* older browsers may not allow this, sound still works */ }
+    }
+
+    // Tell phones this is normal music playback, so it keeps going when the screen is locked
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (error) { /* ignore */ }
+
+    if ('mediaSession' in navigator) {
+      const toggle = () => { startButton.click(); };
+      try {
+        navigator.mediaSession.setActionHandler('play', () => { if (!isOn()) toggle(); });
+        navigator.mediaSession.setActionHandler('pause', () => { if (isOn()) toggle(); });
+        navigator.mediaSession.setActionHandler('stop', () => { if (isOn()) toggle(); });
+      } catch (error) { /* ignore unsupported actions */ }
+    }
+
+    startButton.addEventListener('click', () => {
+      // app.js switches the button on the same click, so read it just after
+      setTimeout(() => { meta(isOn()); }, 0);
+    });
+
+    // When the screen turns off or the tab is hidden, check the click clock is not paused
+    document.addEventListener('visibilitychange', () => {
+      if (!isOn()) return;
+      try {
+        const c = typeof cx === 'function' ? cx() : null;
+        if (c && c.state !== 'running') c.resume();
+      } catch (error) { /* ignore */ }
+      meta(true);
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpScreenOffPlay);
+  else setUpScreenOffPlay();
 })();

@@ -1,4 +1,352 @@
 /* ------------------------------------------------------------------
+   Front code screen
+   Visitors must enter one of 12 five-digit codes before they can see the site. Once a code is
+   accepted, that browser stays unlocked for 30 days. The codes are stored scrambled with a slow
+   hash (PBKDF2), not as plain numbers, and every few wrong tries the wait gets longer.
+   This makes guessing slower, but it is NOT real security: the check runs in the visitor's
+   browser and this file is public, so a determined person can still work the codes out.
+   Delete this whole block to remove the screen.
+------------------------------------------------------------------- */
+(function () {
+  const SALT = 'mbt-gate-v2:';
+  const KEY = 'mb-gate-ok-v2';
+  const DAYS = 30;
+  const ITERATIONS = 600000;
+  const HASHES = [
+    '899c949247c2ef02b37bebdab253633f1b0317acce5113f573eff6e79ffced82',
+    '7f7c1bc3497fa1342a43dcf84510d4dc3b13f51e77afa4ee575669c7fe836cc0',
+    '48c8e940fe12f682393718be6010543b6857674b0d5dedf75dee3863604caa89',
+    '5f6ddf4ebe010493e3390ffca587c85d11aada0e40e136c07e0fd3de6ee8a53e',
+    'fd2cb1c0ebb3bfb88f9349b64580b077fd51442c3cee41394025ebaa4ec910b3',
+    '9314c69e933b5ba731f7a0ce224ee3ce5e22af5e74fb5731674a058707137b7c',
+    '33f1bd8a4aac52c2d8cac7859c4bbd9ba7ab1b96f65ed39a5fb49c84ff9f3428',
+    '0441c80d1234f516cfc22b43eae9bb06aa198014c3612e6e82637d258de53aa2',
+    '57936c3cbd0e00831dc6b583c0690b049aa25c0622b49d948cde886021c12980',
+    '1ff17a41bc966742b08d591dfc2ac2b1fd424caed57d4b1ecbb4414aadc5ab89',
+    '0d78595a5c8689bbfc453b5313cb1b80ffc6a512b4fb161c39d5dec405de5f30',
+    'c990261c6b3bbfab41dd54dc3ecafbce4355e864c82aea6458a606ff8c790c69'
+  ];
+
+  const LOCK_KEY = 'mb-gate-lock';
+  const CODE_LENGTH = 5;
+  const TRIES_BEFORE_WAIT = 5;
+  const FIRST_WAIT_MS = 30 * 1000;
+  const MAX_WAIT_MS = 60 * 60 * 1000;
+  const MS_PER_DAY = 24 * 60 * 60 * 1000;
+  const BULLET = '\u2022';
+
+  // The CSS vars come from the site's stylesheet; the fallbacks keep the screen readable if they're missing.
+  const GATE_CSS = `
+    .gate {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      overflow: auto;
+      background: var(--bg, #050505);
+    }
+    .gate-card {
+      width: min(100%, 360px);
+      text-align: center;
+    }
+    .gate-mel {
+      width: 96px;
+      height: 96px;
+      margin: 0 auto;
+      display: grid;
+      place-items: center;
+      background: var(--panel2, #0e1424);
+      border: 1px solid var(--blue, #2f6bff);
+      border-radius: 22px;
+      outline: 1px solid var(--rule, #14275a);
+      outline-offset: 5px;
+    }
+    .gate-mel svg {
+      width: 80%;
+      height: 80%;
+      display: block;
+    }
+    .gate h2 {
+      font: 500 clamp(30px, 8vw, 40px)/1.05 var(--serif, Georgia, serif);
+      color: var(--hi, #d4e2ff);
+      margin: 26px 0 8px;
+    }
+    .gate p {
+      font: 13px/1.5 var(--mono, monospace);
+      color: var(--dim, #6b8bd1);
+      margin: 0 0 22px;
+    }
+    .gate-dots {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin: 0 0 10px;
+    }
+    .gate-dots i {
+      flex: 1 1 0;
+      max-width: 54px;
+      min-width: 0;
+      height: 64px;
+      border: 1px solid var(--blue, #2f6bff);
+      border-radius: 12px;
+      background: var(--panel, #090c14);
+      display: grid;
+      place-items: center;
+      font: 500 30px var(--serif, Georgia, serif);
+      font-style: normal;
+      color: var(--hi, #d4e2ff);
+    }
+    .gate-dots i.on {
+      box-shadow: 0 0 0 1px var(--blue, #2f6bff);
+    }
+    .gate-dots.bad {
+      animation: gshake .3s;
+    }
+    @keyframes gshake {
+      25% { transform: translateX(-7px); }
+      75% { transform: translateX(7px); }
+    }
+    .gate p.gate-msg {
+      min-height: 20px;
+      margin: 0;
+      font: 12px var(--mono, monospace);
+      color: #ff8f8f;
+    }
+    .gate-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .gate-pad button {
+      height: 58px;
+      border: 1px solid var(--blue, #2f6bff);
+      border-radius: 14px;
+      background: var(--panel, #090c14);
+      color: var(--hi, #d4e2ff);
+      font: 500 24px var(--serif, Georgia, serif);
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .gate-pad button:active {
+      background: var(--blue, #2f6bff);
+      color: #050505;
+    }
+    .gate-pad .fn {
+      font: 600 11px var(--mono, monospace);
+      letter-spacing: .08em;
+      color: var(--blue, #2f6bff);
+    }
+  `;
+
+  function isStillUnlocked() {
+    try {
+      const unlockedAt = Number(localStorage.getItem(KEY));
+      return Boolean(unlockedAt) && Date.now() - unlockedAt < DAYS * MS_PER_DAY;
+    } catch (error) {
+      return false; // storage is blocked, so just show the screen
+    }
+  }
+
+  // Wrong tries are remembered in the browser, so refreshing the page doesn't reset the wait
+  function readLock() {
+    const fresh = { fails: 0, rounds: 0, until: 0 };
+    try {
+      return Object.assign(fresh, JSON.parse(localStorage.getItem(LOCK_KEY)));
+    } catch (error) {
+      return fresh;
+    }
+  }
+
+  function writeLock(lock) {
+    try { localStorage.setItem(LOCK_KEY, JSON.stringify(lock)); } catch (error) { /* ignore */ }
+  }
+
+  function describeWait(ms) {
+    const seconds = Math.ceil(ms / 1000);
+    if (seconds < 60) return seconds + ' seconds';
+    const minutes = Math.ceil(seconds / 60);
+    return minutes + (minutes === 1 ? ' minute' : ' minutes');
+  }
+
+  // PBKDF2 is deliberately slow (about a third of a second), which makes each guess cost more
+  async function hashCode(code) {
+    const encoder = new TextEncoder();
+    const material = await crypto.subtle.importKey('raw', encoder.encode(code), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: encoder.encode(SALT), iterations: ITERATIONS },
+      material,
+      256
+    );
+    return Array.from(new Uint8Array(bits), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  function buildGate() {
+    const labels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLEAR', '0', 'DEL'];
+    const keypad = labels.map((label) => {
+      const extraClass = label.length > 1 ? ' class="fn"' : '';
+      return `<button type="button" data-key="${label}"${extraClass}>${label}</button>`;
+    }).join('');
+    const digitBoxes = '<i></i>'.repeat(CODE_LENGTH);
+
+    // Mel only shows up if the site's mascot drawing is on the page
+    const melIcon = document.getElementById('mel-note')
+      ? `<div class="gate-mel"><svg viewBox="0 0 128 128" aria-hidden="true" focusable="false"><use href="#mel-note"/></svg></div>`
+      : '';
+
+    const gate = document.createElement('div');
+    gate.className = 'gate';
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-modal', 'true');
+    gate.setAttribute('aria-label', 'Enter your code');
+    gate.innerHTML = `
+      <div class="gate-card">
+        ${melIcon}
+        <h2>Enter your code</h2>
+        <p>Type the ${CODE_LENGTH}-digit code you were given.</p>
+        <div class="gate-dots" aria-live="polite">${digitBoxes}</div>
+        <p class="gate-msg" role="status"></p>
+        <div class="gate-pad">${keypad}</div>
+      </div>`;
+    return gate;
+  }
+
+  function showGate() {
+    const style = document.createElement('style');
+    style.textContent = GATE_CSS;
+    document.head.appendChild(style);
+
+    const gate = buildGate();
+    document.body.appendChild(gate);
+
+    // Lock the page behind the screen: no scrolling, and no tabbing into the content underneath
+    document.documentElement.style.overflow = 'hidden';
+    const pageSections = Array.from(document.body.children).filter((element) => element !== gate);
+    pageSections.forEach((element) => { element.inert = true; });
+
+    const digitBoxes = gate.querySelectorAll('.gate-dots i');
+    const dotsRow = gate.querySelector('.gate-dots');
+    const message = gate.querySelector('.gate-msg');
+
+    let entered = '';
+    let checking = false;
+    let lock = readLock();
+
+    function renderDigits() {
+      digitBoxes.forEach((box, index) => {
+        box.textContent = index < entered.length ? BULLET : '';
+        box.className = index === entered.length ? 'on' : ''; // highlight the box being filled
+      });
+    }
+
+    function showWaitMessage() {
+      const remaining = lock.until - Date.now();
+      if (remaining <= 0) return;
+      message.textContent = 'Too many tries. Please wait ' + describeWait(remaining) + '.';
+      setTimeout(() => { if (Date.now() >= lock.until) message.textContent = ''; }, remaining + 50);
+    }
+
+    function unlock() {
+      try {
+        localStorage.setItem(KEY, String(Date.now()));
+        localStorage.removeItem(LOCK_KEY);
+      } catch (error) { /* can't remember them; that's fine */ }
+      document.removeEventListener('keydown', handleKeydown, true);
+      pageSections.forEach((element) => { element.inert = false; });
+      document.documentElement.style.overflow = '';
+      gate.remove();
+    }
+
+    function rejectCode() {
+      checking = false;
+      entered = '';
+
+      // Remove and re-add the class so the shake restarts; reading offsetWidth forces a reflow in between
+      dotsRow.classList.remove('bad');
+      void dotsRow.offsetWidth;
+      dotsRow.classList.add('bad');
+
+      lock.fails++;
+      if (lock.fails >= TRIES_BEFORE_WAIT) {
+        // Each round of wrong tries doubles the wait: 30 seconds, 1 minute, 2 minutes... up to an hour
+        const wait = Math.min(FIRST_WAIT_MS * 2 ** lock.rounds, MAX_WAIT_MS);
+        lock = { fails: 0, rounds: lock.rounds + 1, until: Date.now() + wait };
+        writeLock(lock);
+        showWaitMessage();
+      } else {
+        writeLock(lock);
+        message.textContent = "That code isn't right. Try again.";
+      }
+      renderDigits();
+    }
+
+    async function checkCode() {
+      checking = true;
+      message.textContent = 'Checking\u2026';
+      const hash = await hashCode(entered);
+      if (HASHES.includes(hash)) unlock();
+      else rejectCode();
+    }
+
+    function addDigit(digit) {
+      if (checking || Date.now() < lock.until || entered.length >= CODE_LENGTH) return;
+      message.textContent = '';
+      entered += digit;
+      renderDigits();
+      if (entered.length === CODE_LENGTH) checkCode();
+    }
+
+    function deleteDigit() {
+      if (checking) return;
+      entered = entered.slice(0, -1);
+      renderDigits();
+    }
+
+    function clearDigits() {
+      if (checking) return;
+      entered = '';
+      if (Date.now() >= lock.until) message.textContent = '';
+      renderDigits();
+    }
+
+    // Runs in the capture phase and swallows the keys so the site's own shortcuts (valves, metronome) don't fire
+    function handleKeydown(event) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return; // leave browser shortcuts like reload alone
+      if (event.key === 'Tab') return;
+
+      if (/^[0-9]$/.test(event.key)) addDigit(event.key);
+      else if (event.key === 'Backspace') deleteDigit();
+
+      event.preventDefault();
+      event.stopPropagation();
+    }
+
+    document.addEventListener('keydown', handleKeydown, true);
+    gate.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+
+      const key = button.dataset.key;
+      if (key === 'DEL') deleteDigit();
+      else if (key === 'CLEAR') clearDigits();
+      else addDigit(key);
+    });
+
+    renderDigits();
+    showWaitMessage(); // still waiting from an earlier visit or refresh
+  }
+
+  if (isStillUnlocked()) return;
+  // crypto.subtle only exists on secure (https) pages. Without it we can't check codes, so don't lock everyone out.
+  if (!(window.crypto && crypto.subtle)) return;
+  showGate();
+})();
+
+
+/* ------------------------------------------------------------------
    Metronome sounds
    Adds a "Click sound" drop-down under "Beats per bar" with 14 sounds: Classic click (the original),
    Woodblock, Clave, Cowbell, Beep, Hi-hat, Kick drum, Snare, Rimshot, Shaker, Bell, Synth pluck,

@@ -1,14 +1,14 @@
-/* Music Buddy Theory: metronome upgrade (v1)
-   Adds on top of the existing metronome without touching app.js:
+/* Music Buddy Theory: metronome upgrade (v2)
    1. - and + buttons beside the BPM number (tap = 1 BPM, hold = fast repeat)
    2. "Beats per bar" now shows time signatures (2/4, 3/4, 4/4, 5/4, 6/4, 6/8)
    3. A dial icon beside the "Metronome" title, and the big BPM number, open a keypad popup
       with digits, CL, backspace, TAP tempo and OK
-   4. The metronome itself still reads #bpm and #bpb, so everything else keeps working. */
+   v2: waits for the page to finish loading, so it works wherever the script tag is placed. */
 (function(){
+  function start(){
   var $=function(s){return document.querySelector(s)};
   var bpm=$('#bpm');
-  if(!bpm)return;
+  if(!bpm||document.getElementById('mplNum'))return;
   var MIN=20,MAX=300;
   bpm.min=MIN;bpm.max=MAX;
 
@@ -113,7 +113,7 @@
   function show(){disp.textContent=buf||'0'}
   function open(){buf=String(bpm.value);fresh=true;taps=[];show();ov.classList.add('on');
     var ok=ov.querySelector('[data-k="ok"]');if(ok)ok.focus()}
-  function close(){ov.classList.remove('on');dial.focus&&dial.focus()}
+  function close(){ov.classList.remove('on');if(dial.focus)dial.focus()}
   function digit(d){if(fresh){buf='';fresh=false}if(buf.length<3)buf+=d;show()}
   function tap(){
     var now=performance.now();
@@ -149,4 +149,8 @@
   });
   dial.addEventListener('click',open);
   num.addEventListener('click',open);
+  }
+  /* wait until the whole page and app.js are ready */
+  if(document.readyState==='complete')start();
+  else window.addEventListener('load',start);
 })();

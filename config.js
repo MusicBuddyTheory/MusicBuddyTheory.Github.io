@@ -3,8 +3,9 @@
    Adds a "Click sound" drop-down under "Beats per bar" with 14 sounds: Classic click (the original),
    Woodblock, Clave, Cowbell, Beep, Hi-hat, Kick drum, Snare, Rimshot, Shaker, Bell, Synth pluck,
    Bubble pop and Laser zap. Every sound is made in the browser, so nothing downloads.
-   Beat 1 of each bar is higher or stronger than the rest. All the new sounds run through a built-in
-   limiter, so they're loud and clear but can't spike or crackle in earbuds.
+   Beat 1 of each bar is higher or stronger than the rest. The sounds use richer bodies, filtered
+   noise and soft attacks so they sound warmer and fuller, and all run through a built-in limiter,
+   so they're loud and clear but can't spike or crackle in earbuds.
    Picking a sound plays a quick two-beat preview (unless the metronome is running, in which case it
    switches on the next beat). The choice is remembered on that device.
    Delete this whole block to go back to the single click sound.
@@ -89,11 +90,12 @@
     }
 
     // A volume envelope: quick rise, optional hold, then a fade to silence
-    function envelope(c, t, peak, hold, end) {
+    function envelope(c, t, peak, hold, end, vol) {
       const gain = c.createGain();
+      const p = Math.max(0.002, peak * (vol == null ? 1 : vol));
       gain.gain.setValueAtTime(0, t);
-      gain.gain.linearRampToValueAtTime(peak, t + 0.002);
-      if (hold > 0) gain.gain.setValueAtTime(peak, t + 0.002 + hold);
+      gain.gain.linearRampToValueAtTime(p, t + 0.002);
+      if (hold > 0) gain.gain.setValueAtTime(p, t + 0.002 + hold);
       gain.gain.exponentialRampToValueAtTime(0.001, t + end);
       gain.connect(out(c));
       return gain;
@@ -121,14 +123,14 @@
     }
 
     // A short puff of filtered noise
-    function puff(c, t, end, type, freq, q, peak) {
+    function puff(c, t, end, type, freq, q, peak, vol) {
       const source = c.createBufferSource();
       source.buffer = noiseBuffer(c);
       const filter = c.createBiquadFilter();
       filter.type = type;
       filter.frequency.value = freq;
       filter.Q.value = q;
-      const gain = envelope(c, t, peak, 0, end);
+      const gain = envelope(c, t, peak, 0, end, vol);
       source.connect(filter);
       filter.connect(gain);
       source.start(t);
@@ -143,121 +145,207 @@
     }
 
     const PLAY = {
-      // Warm, round knock
-      wood(c, t, a) {
-        const f = a ? 900 : 700;
-        const g = envelope(c, t, 1.1, 0, 0.13);
-        tone(c, 'sine', f, t, 0.13, g);
-        tone(c, 'sine', f * 2.4, t, 0.13, partial(c, 0.3, g));
+      // Warm, round wooden knock with a short noise tap on the front
+      wood(c, t, a, v) {
+        const f = a ? 920 : 730;
+        const g = envelope(c, t, 1.05, 0, 0.11, v);
+        tone(c, 'sine', f, t, 0.11, g);
+        tone(c, 'sine', f * 2.76, t, 0.07, partial(c, 0.22, g));
+        tone(c, 'triangle', f * 5.4, t, 0.035, partial(c, 0.12, g));
+        puff(c, t, 0.018, 'bandpass', 1800, 1.2, 0.55, v);
       },
-      // Bright, sharp tap
-      clave(c, t, a) {
-        const f = a ? 2900 : 2300;
-        const g = envelope(c, t, 1.0, 0.004, 0.09);
-        tone(c, 'sine', f, t, 0.09, g);
-        tone(c, 'sine', f * 2.01, t, 0.09, partial(c, 0.35, g));
+      // Bright, sharp tap with a little wooden body under it
+      clave(c, t, a, v) {
+        const f = a ? 2900 : 2350;
+        const g = envelope(c, t, 0.95, 0.004, 0.085, v);
+        tone(c, 'sine', f, t, 0.085, g);
+        tone(c, 'sine', f * 2.01, t, 0.05, partial(c, 0.3, g));
+        puff(c, t, 0.012, 'highpass', 5000, 0.7, 0.5, v);
       },
-      // Two square waves through a band-pass filter, like a drum machine cowbell
-      cowbell(c, t, a) {
+      // Drum-machine cowbell: two detuned squares through a band-pass, with a click
+      cowbell(c, t, a, v) {
         const filter = c.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.value = 900;
-        filter.Q.value = 0.8;
+        filter.frequency.value = a ? 1600 : 1350;
+        filter.Q.value = 1.4;
         const gain = c.createGain();
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(1.3, t + 0.002);
-        gain.gain.exponentialRampToValueAtTime(0.3, t + 0.05);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        gain.gain.linearRampToValueAtTime(1.25 * v, t + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.45 * v, t + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
         filter.connect(gain);
         gain.connect(out(c));
-        const mix = partial(c, 0.6, filter);
-        tone(c, 'square', a ? 659 : 587, t, 0.32, mix);
-        tone(c, 'square', a ? 988 : 845, t, 0.32, mix);
+        const mix = partial(c, 0.55, filter);
+        tone(c, 'square', a ? 659 : 587, t, 0.38, mix);
+        tone(c, 'square', a ? 988 : 845, t, 0.38, mix);
+        puff(c, t, 0.02, 'bandpass', 2600, 1.2, 0.5, v);
       },
-      // Plain electronic beep
-      beep(c, t, a) {
-        const g = envelope(c, t, 1.0, 0.055, 0.09);
-        tone(c, 'sine', a ? 1500 : 1000, t, 0.09, g);
+      // Clean electronic beep with a soft body and a touch of warmth
+      beep(c, t, a, v) {
+        const g = envelope(c, t, 0.95, 0.05, 0.09, v);
+        tone(c, 'sine', a ? 1480 : 990, t, 0.09, g);
+        tone(c, 'triangle', a ? 2960 : 1980, t, 0.06, partial(c, 0.12, g));
+        tone(c, 'sine', a ? 740 : 495, t, 0.09, partial(c, 0.18, g));
       },
-      // Short tick of high-frequency noise. Beat 1 rings a little longer.
-      hat(c, t, a) {
-        puff(c, t, a ? 0.14 : 0.06, 'highpass', a ? 6000 : 7000, 0.7, 1.2);
+      // Crisp hi-hat: bright noise through a high-pass with a little sparkle up top
+      hat(c, t, a, v) {
+        const source = c.createBufferSource();
+        source.buffer = noiseBuffer(c);
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = a ? 6200 : 7400;
+        hp.Q.value = 0.7;
+        const peak = c.createBiquadFilter();
+        peak.type = 'peaking';
+        peak.frequency.value = 9500;
+        peak.Q.value = 1.2;
+        peak.gain.value = 5;
+        const end = a ? 0.13 : 0.055;
+        const g = envelope(c, t, 1.2, 0, end, v);
+        source.connect(hp);
+        hp.connect(peak);
+        peak.connect(g);
+        source.start(t);
+        source.stop(t + end + 0.02);
       },
-      // Deep thump with a tiny click on the front so it still cuts through
-      kick(c, t, a) {
-        const g = envelope(c, t, 1.5, 0, 0.28);
-        sweep(c, 'sine', a ? 180 : 150, 48, t, 0.12, 0.28, g);
-        puff(c, t, 0.02, 'bandpass', 3000, 1, 0.5);
+      // Deep thump with a beater knock and a tiny click so it still cuts through
+      kick(c, t, a, v) {
+        const g = envelope(c, t, 1.5, 0, 0.3, v);
+        sweep(c, 'sine', a ? 185 : 155, 46, t, 0.11, 0.3, g);
+        const g2 = envelope(c, t, 0.35, 0, 0.05, v);
+        tone(c, 'triangle', a ? 330 : 270, t, 0.05, g2);
+        puff(c, t, 0.018, 'bandpass', 3200, 1.1, 0.55, v);
       },
-      // Noise crack on top of a short drum tone
-      snare(c, t, a) {
-        const g = envelope(c, t, 0.8, 0, 0.13);
-        sweep(c, 'sine', a ? 250 : 200, 150, t, 0.1, 0.13, g);
-        puff(c, t, a ? 0.22 : 0.16, 'highpass', 1400, 0.7, 1.2);
+      // Snare: short drum body with band-limited noise wires on top
+      snare(c, t, a, v) {
+        const g = envelope(c, t, 0.9, 0, 0.12, v);
+        sweep(c, 'sine', a ? 255 : 205, 150, t, 0.09, 0.12, g);
+        tone(c, 'triangle', a ? 420 : 360, t, 0.06, partial(c, 0.35, g));
+        const source = c.createBufferSource();
+        source.buffer = noiseBuffer(c);
+        const bp = c.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 3400;
+        bp.Q.value = 0.7;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 1200;
+        const end = a ? 0.21 : 0.15;
+        const ng = envelope(c, t, 1.15, 0, end, v);
+        source.connect(hp);
+        hp.connect(bp);
+        bp.connect(ng);
+        source.start(t);
+        source.stop(t + end + 0.02);
       },
-      // Sharp "tock" from the rim of a drum
-      rim(c, t, a) {
-        const g = envelope(c, t, 0.9, 0, 0.045);
-        tone(c, 'sine', a ? 2100 : 1750, t, 0.045, g);
-        puff(c, t, 0.04, 'highpass', 2500, 0.7, 1.0);
+      // Sharp "tock" from the rim of a drum, with a woody body
+      rim(c, t, a, v) {
+        const g = envelope(c, t, 0.9, 0, 0.05, v);
+        tone(c, 'sine', a ? 2050 : 1720, t, 0.05, g);
+        tone(c, 'triangle', a ? 410 : 340, t, 0.035, partial(c, 0.35, g));
+        puff(c, t, 0.03, 'bandpass', 3000, 1.5, 1.0, v);
       },
       // Soft swish that swells in, like a shaker or maraca
-      shaker(c, t, a) {
+      shaker(c, t, a, v) {
         const source = c.createBufferSource();
         source.buffer = noiseBuffer(c);
         const filter = c.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.value = a ? 5500 : 6500;
-        filter.Q.value = 1;
+        filter.frequency.value = a ? 5600 : 6600;
+        filter.Q.value = 1.2;
+        const hp = c.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 2500;
         const end = a ? 0.15 : 0.1;
         const gain = c.createGain();
         gain.gain.setValueAtTime(0, t);
-        gain.gain.linearRampToValueAtTime(a ? 1.4 : 1.1, t + 0.02);
+        gain.gain.linearRampToValueAtTime((a ? 1.35 : 1.05) * v, t + 0.022);
         gain.gain.exponentialRampToValueAtTime(0.001, t + end);
         gain.connect(out(c));
         source.connect(filter);
-        filter.connect(gain);
+        filter.connect(hp);
+        hp.connect(gain);
         source.start(t);
         source.stop(t + end + 0.02);
       },
-      // Bright ringing bell
-      bell(c, t, a) {
+      // Bright ringing bell with a mallet strike
+      bell(c, t, a, v) {
         const f = a ? 2093 : 1568;
-        const g = envelope(c, t, 0.9, 0, 0.7);
-        tone(c, 'sine', f, t, 0.7, g);
-        const g2 = envelope(c, t, 0.35, 0, 0.35);
-        tone(c, 'sine', f * 2.76, t, 0.35, g2);
-        const g3 = envelope(c, t, 0.15, 0, 0.18);
-        tone(c, 'sine', f * 5.4, t, 0.18, g3);
+        const g = envelope(c, t, 0.85, 0, 0.75, v);
+        tone(c, 'sine', f, t, 0.75, g);
+        const g2 = envelope(c, t, 0.3, 0, 0.4, v);
+        tone(c, 'sine', f * 2.76, t, 0.4, g2);
+        const g3 = envelope(c, t, 0.14, 0, 0.2, v);
+        tone(c, 'sine', f * 5.4, t, 0.2, g3);
+        const g4 = envelope(c, t, 0.5, 0, 0.012, v);
+        tone(c, 'triangle', f * 4, t, 0.012, g4);
+        puff(c, t, 0.012, 'bandpass', 5000, 1, 0.3, v);
       },
-      // Buzzy synth note that closes up as it fades
-      pluck(c, t, a) {
+      // Buzzy synth note with a light chorus, closing up as it fades
+      pluck(c, t, a, v) {
         const filter = c.createBiquadFilter();
         filter.type = 'lowpass';
-        filter.Q.value = 2;
-        filter.frequency.setValueAtTime(4000, t);
-        filter.frequency.exponentialRampToValueAtTime(600, t + 0.18);
-        const g = envelope(c, t, 1.0, 0, 0.22);
+        filter.Q.value = 2.5;
+        filter.frequency.setValueAtTime(4200, t);
+        filter.frequency.exponentialRampToValueAtTime(650, t + 0.18);
+        const g = envelope(c, t, 0.95, 0, 0.24, v);
         filter.connect(g);
-        tone(c, 'sawtooth', a ? 660 : 440, t, 0.22, filter);
+        tone(c, 'sawtooth', a ? 660 : 440, t, 0.24, filter);
+        tone(c, 'sawtooth', a ? 663 : 442, t, 0.24, partial(c, 0.35, filter));
       },
-      // Rising "bloop"
-      bubble(c, t, a) {
-        const g = envelope(c, t, 1.1, 0, 0.12);
-        sweep(c, 'sine', a ? 450 : 350, a ? 1400 : 1100, t, 0.09, 0.12, g);
+      // Rising "bloop" with a soft harmonic
+      bubble(c, t, a, v) {
+        const g = envelope(c, t, 1.05, 0, 0.13, v);
+        sweep(c, 'sine', a ? 420 : 330, a ? 1450 : 1150, t, 0.085, 0.13, g);
+        const g2 = envelope(c, t, 0.28, 0, 0.09, v);
+        sweep(c, 'sine', a ? 840 : 660, a ? 2900 : 2300, t, 0.085, 0.09, g2);
       },
-      // Falling sci-fi "pew"
-      zap(c, t, a) {
-        const g = envelope(c, t, 0.6, 0, 0.13);
-        sweep(c, 'sawtooth', a ? 3000 : 2400, a ? 400 : 300, t, 0.1, 0.13, g);
+      // Falling sci-fi "pew" with a touch of square growl
+      zap(c, t, a, v) {
+        const filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.Q.value = 1.2;
+        filter.frequency.setValueAtTime(6000, t);
+        filter.frequency.exponentialRampToValueAtTime(900, t + 0.12);
+        const g = envelope(c, t, 0.7, 0, 0.14, v);
+        filter.connect(g);
+        sweep(c, 'sawtooth', a ? 3000 : 2400, a ? 420 : 320, t, 0.1, 0.14, filter);
+        sweep(c, 'square', a ? 1500 : 1200, a ? 210 : 160, t, 0.1, 0.14, partial(c, 0.25, filter));
       }
+    };
+
+    // The original Classic click at a chosen volume, for softer subdivisions
+    function classicClick(c, t, accent, vol) {
+      const filter = c.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 6000;
+      filter.connect(out(c));
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = 'square';
+      osc.frequency.value = accent ? 2400 : 1800;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.8 * vol, t + 0.002);
+      gain.gain.setValueAtTime(0.8 * vol, t + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(t);
+      osc.stop(t + 0.1);
+    }
+
+    // Plays one click of the chosen sound. vol lets the subdivision block make softer clicks.
+    window.mbClick = function (c, t, accent, vol) {
+      const play = PLAY[select.value];
+      const v = vol == null ? 1 : vol;
+      if (play) play(c, t, accent, v);
+      else if (v === 1) originalClick(c, t, accent);
+      else classicClick(c, t, accent, v);
     };
 
     // app.js calls loudClick(audioContext, time, isBeatOne) for every beat, so this is all that has to change
     window.loudClick = function (c, t, accent) {
-      const play = PLAY[select.value];
-      if (play) play(c, t, accent);
-      else originalClick(c, t, accent);
+      window.mbClick(c, t, accent, 1);
     };
 
     function preview() {
@@ -266,8 +354,8 @@
         const c = typeof cx === 'function' ? cx() : null;
         if (!c) return;
         const t = c.currentTime + 0.03;
-        window.loudClick(c, t, true);
-        window.loudClick(c, t + 0.4, false);
+        window.mbClick(c, t, true, 1);
+        window.mbClick(c, t + 0.4, false, 1);
       } catch (error) { /* no audio available, nothing to preview */ }
     }
 
@@ -280,6 +368,90 @@
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMetronomeSounds);
   else setUpMetronomeSounds();
+})();
+
+
+/* ------------------------------------------------------------------
+   Metronome subdivisions
+   Adds a "Subdivide" menu under "Click sound" with Off, Eighth notes, Triplets and Sixteenth
+   notes. Subdivision clicks are softer than the main beats, use the same click sound and time
+   signature, and follow the tempo exactly. Picking one while stopped plays a quick preview.
+   The choice is remembered on that device. Delete this whole block to remove subdivisions.
+------------------------------------------------------------------- */
+(function () {
+  const SAVE_KEY = 'mb-met-subdiv';
+  const OPTIONS = [['0', 'Off'], ['2', 'Eighth notes'], ['3', 'Triplets'], ['4', 'Sixteenth notes']];
+
+  // How loud each subdivision of a beat is, compared with the main beat
+  function levelFor(div, i) {
+    if (div === 3) return i === 1 ? 0.46 : 0.4;
+    if (i === 1) return 0.5;
+    if (i === 2) return 0.34;
+    return 0.42;
+  }
+
+  function setUpSubdivisions() {
+    const startButton = document.getElementById('met');
+    const soundSelect = document.getElementById('msnd');
+    if (!startButton || !soundSelect || typeof window.loudClick !== 'function' || document.getElementById('msub')) return;
+
+    const base = typeof window.mbClick === 'function' ? window.mbClick : null;
+    const originalLoud = window.loudClick;
+
+    const row = startButton.parentNode;
+    const label = document.createElement('label');
+    label.htmlFor = 'msub';
+    label.style.marginTop = '12px';
+    label.textContent = 'Subdivide';
+    const select = document.createElement('select');
+    select.id = 'msub';
+    select.innerHTML = OPTIONS.map(([value, name]) => '<option value="' + value + '">' + name + '</option>').join('');
+    row.parentNode.insertBefore(label, row);
+    row.parentNode.insertBefore(select, row);
+
+    try {
+      const saved = localStorage.getItem(SAVE_KEY);
+      if (saved && OPTIONS.some(([value]) => value === saved)) select.value = saved;
+    } catch (error) { /* storage blocked, so it starts on Off */ }
+
+    function bpmNow() {
+      const bpmEl = document.getElementById('bpm');
+      const bpm = bpmEl ? +bpmEl.value : 90;
+      return bpm > 0 ? bpm : 90;
+    }
+
+    // Every beat app.js schedules goes through here, so the extra clicks land in time with it
+    window.loudClick = function (c, t, accent) {
+      originalLoud(c, t, accent);
+      const div = +select.value;
+      if (!(div > 1) || !base) return;
+      const step = 60 / bpmNow() / div;
+      for (let i = 1; i < div; i++) {
+        try { base(c, t + i * step, false, levelFor(div, i)); } catch (error) { /* skip a soft click that fails */ }
+      }
+    };
+
+    function preview() {
+      if (startButton.getAttribute('aria-pressed') === 'true') return; // running, so the next beat is the preview
+      try {
+        const c = typeof cx === 'function' ? cx() : null;
+        if (!c) return;
+        const beat = 60 / bpmNow();
+        const t = c.currentTime + 0.03;
+        window.loudClick(c, t, true);
+        window.loudClick(c, t + beat, false);
+      } catch (error) { /* no audio available, nothing to preview */ }
+    }
+
+    select.addEventListener('change', () => {
+      try { localStorage.setItem(SAVE_KEY, select.value); } catch (error) { /* ignore */ }
+      preview();
+      select.blur();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpSubdivisions);
+  else setUpSubdivisions();
 })();
 
 
@@ -369,4 +541,41 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadValves);
   else loadValves();
+})();
+
+
+/* ------------------------------------------------------------------
+   Monthly visit counter
+   Shows how many times the site was opened this month, in the footer under the credits.
+   Uses the free Abacus counter service, which needs no account or key. Each month gets its own
+   key, so the count starts again at 1 on the first day of the month. If the service cannot be
+   reached, nothing is shown and the rest of the footer stays as it was. Delete this block to remove it.
+------------------------------------------------------------------- */
+(function () {
+  function setUpMonthlyCounter() {
+    const foot = document.querySelector('.foot');
+    if (!foot || document.getElementById('monthly-counter')) return;
+
+    const now = new Date();
+    const monthKey = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const monthName = now.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+
+    const box = document.createElement('div');
+    box.id = 'monthly-counter';
+    box.className = 'foot-count';
+    box.hidden = true;
+    foot.appendChild(box);
+
+    const url = 'https://abacus.jasoncameron.dev/hit/musicbuddytheory.github.io/monthly-' + monthKey;
+    fetch(url, { cache: 'no-store' })
+      .then(response => response.ok ? response.json() : Promise.reject(new Error('counter ' + response.status)))
+      .then(data => {
+        if (!data || typeof data.value !== 'number') return;
+        box.textContent = 'Visits in ' + monthName + ': ' + data.value.toLocaleString();
+        box.hidden = false;
+      })
+      .catch(() => { box.remove(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setUpMonthlyCounter);
+  else setUpMonthlyCounter();
 })();

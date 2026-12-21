@@ -72,6 +72,7 @@ function lib(){return libP||(libP=new Promise(res=>{
 async function loadSF(n){if(SF[n])return SF[n];if(!(await lib()))return null;
   return SFL[n]||(SFL[n]=(async()=>{for(const b of BANKS){try{const p=await Soundfont.instrument(cx(),n,{soundfont:b});if(p)return SF[n]=p}catch(e){}}delete SFL[n];return null})())}
 async function noteSeq(snd,seq,dur,gap){const c=cx(),p=await loadSF(snd),t0=c.currentTime+.1;
+  document.dispatchEvent(new CustomEvent('mb:seq',{detail:seq.length*gap*1000+300}));
   seq.forEach(([i,m],k)=>{const t=t0+k*gap;
     if(p)p.play(m,t,{duration:dur,gain:1.6,adsr:[.03,.1,.85,.2]});else synth(hz(m),t,dur);
     setTimeout(()=>mark(i),Math.max(0,(t-c.currentTime)*1000))});
@@ -744,6 +745,7 @@ $('#log').onclick=e=>{const c=e.target.closest('.sug');if(c)ask(c.textContent)};
 $('#chips').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;if(c.id=='qall')qpanel(true);else ask(c.textContent)};
 function drawer(open){const d=$('#drawer');d.hidden=!open;$('#mel').setAttribute('aria-expanded',open);
   if(open){if(!log.children.length)say('Hi, I’m Mel. Ask me about instruments, scales, tuning or practice.','bot');$('#q').focus()}else{qpanel(false);$('#mel').focus()}}
+window.mbClearChat=()=>{hist=[];log.innerHTML='';say('Chat cleared. What would you like to ask?','bot')};
 $('#mel').onclick=()=>drawer($('#drawer').hidden);$('#x').onclick=()=>drawer(false);
 $('#drawer').onkeydown=e=>{if(e.key=='Escape')drawer(false)};
 $('#f').onsubmit=e=>{e.preventDefault();const v=$('#q').value.trim();if(v){ask(v);$('#q').value=''}};

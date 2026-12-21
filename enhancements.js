@@ -34,13 +34,13 @@ if(!calm&&matchMedia('(pointer:fine)').matches)$$('.hero .btn,#met,#play,#mask,#
   b.classList.add('mag');let dx=0,dy=0;
   const label=()=>{let l=b.querySelector(':scope>span.ml');if(!l){l=el('span','ml');l.append(...b.childNodes);b.append(l)}return l};
   addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();if(!r.width||b.disabled)return;
-    const X=e.clientX-(r.left-dx+r.width/2),Y=e.clientY-(r.top-dy+r.height/2),near=Math.hypot(X,Y)<r.width/2+90;
-    dx=near?X*.3:0;dy=near?Y*.4:0;
-    b.style.translate=`${dx}px ${dy}px`;label().style.translate=`${dx*.6}px ${dy*.6}px`},{passive:true})});
+    const X=e.clientX-(r.left-dx+r.width/2),Y=e.clientY-(r.top-dy+r.height/2),near=Math.abs(X)<r.width/2+14&&Math.abs(Y)<r.height/2+14;
+    dx=near?X*.08:0;dy=near?Y*.12:0;
+    b.style.translate=`${dx}px ${dy}px`;label().style.translate=`${dx*.5}px ${dy*.5}px`},{passive:true})});
 
 /* 4 pill glide: leading edge first, trailing edge catches up */
 function glide(box,sel,isOn){
-  if(!box)return;box.classList.add('gbox');const pill=el('i','glide');let prev=null;
+  if(!box)return;box.classList.add('gbox');if(getComputedStyle(box).position==='static')box.style.position='relative';const pill=el('i','glide');let prev=null;
   const move=()=>{if(!pill.isConnected)box.prepend(pill);const a=[...box.querySelectorAll(sel)].find(isOn);
     if(!a||!a.offsetWidth){pill.style.opacity=0;prev=null;return}
     const n={left:a.offsetLeft,top:a.offsetTop,right:box.clientWidth-a.offsetLeft-a.offsetWidth,bottom:box.clientHeight-a.offsetTop-a.offsetHeight};
@@ -51,7 +51,7 @@ function glide(box,sel,isOn){
   new MutationObserver(move).observe(box,{subtree:true,childList:true,attributes:true,attributeFilter:['class','aria-pressed']});
   new ResizeObserver(()=>{prev=null;move()}).observe(box);move()}
 glide($('.tabs'),'a',a=>a.classList.contains('on'));
-['#qsnd','#cbr','#cbq','#drone'].forEach(i=>glide($(i),'button',b=>b.getAttribute('aria-pressed')==='true'));
+['#qsnd','#cbr','#cbq'].forEach(i=>glide($(i),'button',b=>b.getAttribute('aria-pressed')==='true'));
 $$('.seg').forEach(s=>glide(s,'.btn',b=>b.getAttribute('aria-pressed')==='true'));
 
 /* 5 skeleton handoff on first view */
@@ -91,7 +91,7 @@ if(inp){
 /* 9 velocity tilt: drag Mel, he swings with your speed */
 const mel=$('#mel');
 if(mel){
-  let s=null,ox=0,oy=0,ang=0,av=0,target=0,raf=0,dragged=false;
+  let s=null,ox=0,oy=0,target=0,raf=0,dragged=false;
   const swing=()=>{av=(av+(target-ang)*.12)*.84;ang+=av;target*=.85;
     mel.style.rotate=ang+'deg';
     raf=s||Math.abs(ang)>.1||Math.abs(av)>.1?requestAnimationFrame(swing):0;if(!raf)mel.style.rotate=''};
@@ -109,20 +109,19 @@ if(mel){
 
 /* 10 sliders: knob stretches as it slides and lands round; bubble swings with drag speed */
 $$('input[type=range]').forEach(r=>{
-  const w=el('span','sq'),k=el('i','knob'),o=el('b','bubble');r.before(w);w.append(r,k,o);
+  const w=el('span','sq'),k=el('i','knob');r.before(w);w.append(r,k);
   const pos=()=>(r.value-r.min)/(r.max-r.min||1);
   let at=pos(),st=0,sv=0,ang=0,av=0,raf=0,down=false;
   const frame=()=>{const p=pos(),v=(p-at)*w.offsetWidth;at=p;
     const s=Math.min(1.4,Math.abs(v)/9);sv=(sv+(s-st)*.25)*.68;st+=sv;
-    av=(av+(Math.max(-50,Math.min(50,-v*3))-ang)*.14)*.8;ang+=av;
-    w.style.setProperty('--p',p);o.textContent=r.value;
-    if(!calm){k.style.scale=`${1+st} ${1-st*.3}`;o.style.rotate=ang+'deg'}
-    raf=down||Math.abs(sv)+Math.abs(st)+Math.abs(av)+Math.abs(ang)*.01>.01?requestAnimationFrame(frame):0;
-    if(!raf){k.style.scale=o.style.rotate='';w.classList.remove('live')}};
-  const wake=()=>{w.classList.add('live');if(!raf)raf=requestAnimationFrame(frame)};
+    w.style.setProperty('--p',p);
+    if(!calm)k.style.scale=`${1+st} ${1-st*.3}`;
+    raf=down||Math.abs(sv)+Math.abs(st)>.01?requestAnimationFrame(frame):0;
+    if(!raf){k.style.scale=''}};
+  const wake=()=>{if(!raf)raf=requestAnimationFrame(frame)};
   r.addEventListener('input',wake);
   r.addEventListener('pointerdown',()=>{down=true;wake()});
   ['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>down=false));
-  w.style.setProperty('--p',at);o.textContent=r.value;
+  w.style.setProperty('--p',at);
   addEventListener('load',()=>{at=pos();w.style.setProperty('--p',at)})});
 })();

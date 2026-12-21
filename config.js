@@ -348,8 +348,8 @@
 
 /* ------------------------------------------------------------------
    Metronome sounds
-   Adds a "Click sound" drop-down under "Beats per bar" with 9 sounds: Old-timey metronome,
-   Classic click (the original), Woodblock, Cowbell, Beep, Hi-hat, Kick drum, Snare and Bell.
+   Adds a "Click sound" drop-down under "Beats per bar" with 14 sounds: Old-timey metronome,
+   Classic click (the original), Woodblock, Cowbell, Beep, Hi-hat, Kick drum, Snare, plus six odd ones.
    Every sound is made in the browser, so nothing downloads.
    Beat 1 of each bar is higher or stronger than the rest. The sounds use short noise bursts and
    ringing parts (like the real object's parts) so wood sounds woody, metal sounds metallic and
@@ -370,7 +370,12 @@
     ['hat', 'Hi-hat'],
     ['kick', 'Kick drum'],
     ['snare', 'Snare'],
-    ['bell', 'Bell']
+    ['drop', 'Water drop'],
+    ['laser', 'Laser zap'],
+    ['frog', 'Frog'],
+    ['boing', 'Spring boing'],
+    ['duck', 'Duck quack'],
+    ['type', 'Typewriter']
   ];
 
   function setUpMetronomeSounds() {
@@ -504,6 +509,38 @@
     }
 
     const PLAY = {
+      drop(c, t, a, v) {
+        const g = envelope(c, t, 1.2, 0, 0.12, v);
+        sweep(c, 'sine', a ? 600 : 420, a ? 2200 : 1500, t, 0.08, 0.12, g);
+      },
+      laser(c, t, a, v) {
+        const g = envelope(c, t, 0.5, 0, 0.16, v);
+        sweep(c, 'sawtooth', a ? 3200 : 2200, 120, t, 0.15, 0.16, g);
+      },
+      frog(c, t, a, v) {
+        [0, 1, 2, 3, 4].forEach(k => {
+          const g = envelope(c, t + k * 0.022, 0.7, 0, 0.02, v);
+          sweep(c, 'square', a ? 260 : 190, a ? 180 : 130, t + k * 0.022, 0.02, 0.02, g);
+        });
+      },
+      boing(c, t, a, v) {
+        const g = envelope(c, t, 0.9, 0, 0.3, v);
+        const f = a ? 300 : 210;
+        const osc = c.createOscillator(), lfo = c.createOscillator(), depth = c.createGain();
+        osc.type = 'triangle'; osc.frequency.value = f; lfo.frequency.value = 24; depth.gain.value = f * 0.35;
+        lfo.connect(depth); depth.connect(osc.frequency); osc.connect(g);
+        osc.start(t); lfo.start(t); osc.stop(t + 0.32); lfo.stop(t + 0.32);
+      },
+      duck(c, t, a, v) {
+        const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = a ? 1300 : 1100; bp.Q.value = 4;
+        bp.connect(envelope(c, t, 1.6, 0.03, 0.14, v));
+        sweep(c, 'sawtooth', a ? 420 : 340, a ? 300 : 240, t, 0.13, 0.14, bp);
+      },
+      type(c, t, a, v) {
+        puff(c, t, 0.012, 'bandpass', 2000, 2, 1.4, v);
+        puff(c, t + 0.028, 0.02, 'bandpass', 900, 3, 1.2, v);
+        if (a) ping(c, t + 0.03, 2600, 0.25, 0.35, out(c));
+      },
       // Old-timey clockwork metronome: a dry metal "tick" from the spring, a hollow wooden case and an escapement click
       metronome(c, t, a, v) {
         const f = a ? 2550 : 1950;
@@ -550,37 +587,14 @@
         puff(c, t, 0.016, 'bandpass', 2300, 1.2, 0.75, v);
         puff(c, t, 0.006, 'highpass', 4300, 0.7, 0.3, v);
       },
-      // Cowbell: two clashing square metal tones, raspy and bent, plus ringing steel and a stick clank
+      // Cowbell: a struck steel shell. Uneven ringing modes (no square waves) plus the stick's clank
       cowbell(c, t, a, v) {
-        const f = a ? 587 : 523;
-        // bend the two tones hard so they buzz and clash like struck sheet metal
-        const shaper = c.createWaveShaper();
-        const curve = new Float32Array(1024);
-        for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(4 * (i / 511.5 - 1)) * 0.85;
-        shaper.curve = curve;
-        const bp = c.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.value = a ? 1500 : 1300;
-        bp.Q.value = 0.6;
-        const lp = c.createBiquadFilter();
-        lp.type = 'lowpass';
-        lp.frequency.value = 5200;
-        const g = envelope(c, t, 0.8, 0, 0.28, v);
-        const mix = partial(c, 0.45, shaper);
-        tone(c, 'square', f, t, 0.28, mix);
-        tone(c, 'square', f * 1.48, t, 0.28, mix);
-        tone(c, 'square', f * 0.5, t, 0.2, partial(c, 0.55, mix));
-        shaper.connect(bp);
-        bp.connect(lp);
-        lp.connect(g);
-        // bright steel rings on top
-        const ring = envelope(c, t, 0.4, 0, 0.22, v);
-        ping(c, t, f * 2.31, 0.22, 0.6, ring);
-        ping(c, t, f * 3.14, 0.14, 0.45, ring);
-        ping(c, t, f * 4.25, 0.08, 0.3, ring);
-        // stick hitting the rim
-        puff(c, t, 0.018, 'bandpass', 3200, 1.3, 0.9, v);
-        puff(c, t, 0.008, 'highpass', 5500, 0.7, 0.4, v);
+        const f = a ? 587 : 540;
+        const g = envelope(c, t, 1.0, 0, 0.42, v);
+        [[1, .9, .34], [1.504, 1, .28], [1.52, .5, .2], [2.47, .5, .16], [3.93, .28, .09], [5.41, .18, .05]]
+          .forEach(([r, amp, len]) => ping(c, t, f * r, len, amp, g));
+        puff(c, t, 0.03, 'bandpass', f * 1.5, 3, 1.3, v);
+        puff(c, t, 0.012, 'bandpass', 2600, 1.5, 0.8, v);
       },
       // Beep: a clean electronic tone with a soft top and a little body
       beep(c, t, a, v) {
@@ -642,20 +656,6 @@
         bp.connect(ng);
         source.start(t);
         source.stop(t + end + 0.02);
-      },
-      // Bell: a struck bell with its low hum and bright ringing overtones
-      bell(c, t, a, v) {
-        const f = a ? 1320 : 1040;
-        const g = envelope(c, t, 0.85, 0, 1.1, v);
-        ping(c, t, f * 0.5, 1.1, 0.4, g);
-        ping(c, t, f, 1.0, 0.85, g);
-        ping(c, t, f * 1.2, 0.7, 0.4, g);
-        ping(c, t, f * 1.5, 0.5, 0.28, g);
-        ping(c, t, f * 2.0, 0.8, 0.5, g);
-        ping(c, t, f * 2.5, 0.4, 0.22, g);
-        ping(c, t, f * 3.0, 0.24, 0.14, g);
-        ping(c, t, f * 4.1, 0.1, 0.1, g);
-        puff(c, t, 0.014, 'bandpass', 4800, 1.2, 0.5, v);
       }
     };
 

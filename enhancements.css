@@ -1,0 +1,52 @@
+/* Micro-interactions. Loads after styles.css */
+
+/* 1 toggle squash */
+.chk input{appearance:none;-webkit-appearance:none;width:44px;height:26px;border-radius:99px;border:1px solid var(--blue);background:var(--panel2);position:relative;cursor:pointer;transition:background .25s}
+.chk input::before{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:99px;background:var(--hi)}
+.chk input:checked{background:var(--blue)}
+.chk input:checked::before{left:21px}
+.chk input.go:checked::before{animation:sqOn .38s cubic-bezier(.3,.7,.3,1)}
+.chk input.go:not(:checked)::before{animation:sqOff .38s cubic-bezier(.3,.7,.3,1)}
+@keyframes sqOn{0%{left:3px}45%{left:9px;width:30px;height:15px;top:4.5px}75%{left:23px;width:16px;height:20px;top:2px}100%{left:21px}}
+@keyframes sqOff{0%{left:21px}45%{left:5px;width:30px;height:15px;top:4.5px}75%{left:3px;width:15px;height:20px;top:2px}100%{left:3px}}
+
+/* 2 hold to confirm */
+.hold{--p:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:7px 14px;border-radius:99px;border:1px solid var(--badb);color:var(--hi);font:500 12px var(--mono);cursor:pointer;background:linear-gradient(90deg,#8f2b22 calc(var(--p)*100%),transparent 0)}
+.drawer header .hold{width:auto;height:auto;font-size:11px;line-height:1.2;margin-left:auto;margin-right:8px;border-color:var(--badb)}
+
+/* 3 magnetic */
+.mag,.mag>span{transition:translate .25s cubic-bezier(.2,.8,.3,1.3)}
+.mag>span{display:inline-block}
+
+/* 4 pill glide */
+.tabs a,.seg .btn{position:relative;z-index:1}
+.seg{position:relative}
+.tabs a.on,.seg .btn[aria-pressed=true]{background:transparent}
+.glide{position:absolute;background:var(--blue);pointer-events:none;z-index:0}
+.seg .glide{border-radius:99px}
+
+/* 5 skeleton handoff */
+.skhost{position:relative}
+.sk{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;background:linear-gradient(var(--rule) 0 0) 16px 18px/60% 14px no-repeat,linear-gradient(var(--rule) 0 0) 16px 44px/80% 10px no-repeat,var(--panel2);-webkit-mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;animation:skMask 1.3s .35s ease-in-out forwards}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#d4e2ff55 50%,transparent 58%) 100% 0/300% 100%;animation:skShine 1.3s .35s ease-in-out forwards}
+@keyframes skMask{to{-webkit-mask-position:0 0;mask-position:0 0}}
+@keyframes skShine{to{background-position:0 0}}
+
+/* 6 button to progress */
+#play{position:relative;overflow:hidden;transition:width .4s,height .4s,min-height .4s,padding .4s}
+#play.bar-on{width:100%!important;height:10px!important;min-height:0!important;padding:0!important;color:transparent!important;background:var(--panel2)!important;opacity:1!important;font-size:0}
+#play.bar-on::after{content:"";position:absolute;inset:0;background:var(--blue);transform-origin:left;transform:scaleX(0.06);animation:wait 1s ease-in-out infinite alternate}
+#play.bar-on.run::after{animation:fill var(--d) linear forwards}
+@keyframes wait{to{transform:scaleX(.14)}}
+@keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* 8 search expand (fingering finder) */
+.fqin .xs{display:flex;align-items:center;flex:0 0 46px;height:46px;border:1px solid var(--blue);border-radius:99px;overflow:hidden;transition:flex-basis .45s cubic-bezier(.3,1.2,.4,1)}
+.fqin .xs.open{flex-basis:100%}
+.xs button{flex:0 0 44px;height:44px;background:none;border:0;color:var(--blue);cursor:pointer;display:grid;place-items:center}
+.xs input[type=text]{flex:1;min-width:0;width:0;border:0;background:transparent;opacity:0;transition:opacity .25s}
+.xs.open input[type=text]{opacity:1}
+
+/* 9 velocity tilt */
+#mel{touch-action:none;cursor:grab;transform-origin:50% 0;transition:box-shadow .14s}
+#mel:active{cursor:grabbing}

@@ -22,13 +22,17 @@
 .tabs a,.seg .btn{position:relative;z-index:1}
 .seg{position:relative}
 .tabs a.on,.seg .btn[aria-pressed=true]{background:transparent}
+.gbox{position:relative}
+.gbox button{position:relative;z-index:1}
+.gbox button[aria-pressed=true]{background:transparent!important}
+#qsnd .glide,#cbr .glide,#cbq .glide,#drone .glide{border-radius:99px}
 .glide{position:absolute;background:var(--blue);pointer-events:none;z-index:0}
 .seg .glide{border-radius:99px}
 
 /* 5 skeleton handoff */
 .skhost{position:relative}
-.sk{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;background:linear-gradient(var(--rule) 0 0) 16px 18px/60% 14px no-repeat,linear-gradient(var(--rule) 0 0) 16px 44px/80% 10px no-repeat,var(--panel2);-webkit-mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;animation:skMask 1.3s .35s ease-in-out forwards}
-.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#d4e2ff55 50%,transparent 58%) 100% 0/300% 100%;animation:skShine 1.3s .35s ease-in-out forwards}
+.sk{position:absolute;inset:0;z-index:5;border-radius:inherit;pointer-events:none;background:linear-gradient(var(--rule) 0 0) 16px 18px/60% 14px no-repeat,linear-gradient(var(--rule) 0 0) 16px 44px/80% 10px no-repeat,var(--panel2);-webkit-mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;mask:linear-gradient(105deg,transparent 40%,#000 60%) 100% 0/300% 100%;animation:skMask 1.6s 1s ease-in-out forwards}
+.sk::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 42%,#d4e2ff55 50%,transparent 58%) 100% 0/300% 100%;animation:skShine 1.6s 1s ease-in-out forwards}
 @keyframes skMask{to{-webkit-mask-position:0 0;mask-position:0 0}}
 @keyframes skShine{to{background-position:0 0}}
 
@@ -41,8 +45,10 @@
 @keyframes fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 
 /* 8 search expand (fingering finder) */
-.fqin .xs{display:flex;align-items:center;flex:0 0 46px;height:46px;border:1px solid var(--blue);border-radius:99px;overflow:hidden;transition:flex-basis .45s cubic-bezier(.3,1.2,.4,1)}
-.fqin .xs.open{flex-basis:100%}
+.fqin{flex-direction:column;align-items:flex-start}
+.fqin select{flex:none;width:100%}
+.fqin .xs{display:flex;align-items:center;flex:none;width:46px;height:46px;border:1px solid var(--blue);border-radius:99px;overflow:hidden;transition:width .45s cubic-bezier(.3,1.2,.4,1)}
+.fqin .xs.open{width:100%}
 .xs button{flex:0 0 44px;height:44px;background:none;border:0;color:var(--blue);cursor:pointer;display:grid;place-items:center}
 .xs input[type=text]{flex:1;min-width:0;width:0;border:0;background:transparent;opacity:0;transition:opacity .25s}
 .xs.open input[type=text]{opacity:1}
@@ -50,3 +56,13 @@
 /* 9 velocity tilt */
 #mel{touch-action:none;cursor:grab;transform-origin:50% 0;transition:box-shadow .14s}
 #mel:active{cursor:grabbing}
+
+/* 10 liquid slider knob and tilting bubble */
+.sq{display:block;position:relative;margin:10px 0;--p:0;--x:calc(var(--p)*(100% - 28px) + 14px)}
+.sq input[type=range]{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;padding:0;border:0;cursor:pointer;background:linear-gradient(90deg,var(--blue) var(--x),var(--rule) 0) center/100% 8px no-repeat}
+.sq input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;opacity:0}
+.sq input[type=range]::-moz-range-thumb{width:28px;height:28px;opacity:0;border:0}
+.sq input[type=range]::-moz-range-track{background:transparent}
+.knob{position:absolute;left:var(--x);top:2px;width:28px;height:28px;margin-left:-14px;border-radius:99px;background:var(--hi);box-shadow:0 0 0 4px var(--blue);pointer-events:none}
+.bubble{position:absolute;left:var(--x);bottom:44px;width:52px;margin-left:-26px;padding:7px 0;border-radius:14px;background:var(--blue);color:#fff;text-align:center;font:600 15px var(--mono);transform-origin:50% 150%;opacity:0;scale:.4;transition:opacity .2s,scale .2s;pointer-events:none;z-index:6}
+.sq.live .bubble{opacity:1;scale:1}

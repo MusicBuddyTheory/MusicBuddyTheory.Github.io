@@ -812,56 +812,31 @@
 (function () {
   function setUpBeatFlash() {
     const beat = document.getElementById('beat');
-    if (!beat || document.getElementById('beat-light')) return;
-
-    // The CSS vars come from the site's stylesheet; the fallbacks keep it readable if they're missing.
+    const sig = document.getElementById('bpb');
+    if (!beat || !sig || document.getElementById('beat-lights')) return;
     const style = document.createElement('style');
     style.textContent = `
-      .beat-light {
-        display: inline-block;
-        flex: none;
-        width: 24px;
-        height: 24px;
-        margin-left: 16px;
-        border-radius: 50%;
-        background: var(--blue, #2f6bff);
-        box-shadow: 0 0 22px 6px var(--blue, #2f6bff);
-        opacity: 0;
-        vertical-align: middle;
-        pointer-events: none;
-      }
-      .beat-light.flash {
-        animation: beatflash .3s ease-out;
-      }
-      .beat-light.flash.first {
-        animation-name: beatflash1;
-        animation-duration: .4s;
-      }
-      @keyframes beatflash {
-        0%   { opacity: 1; transform: scale(1.1); }
-        100% { opacity: 0; transform: scale(.5); }
-      }
-      @keyframes beatflash1 {
-        0%   { opacity: 1; transform: scale(1.8); box-shadow: 0 0 36px 12px var(--blue, #2f6bff); }
-        100% { opacity: 0; transform: scale(.6); }
-      }
+      .beat-lights { display: flex; justify-content: space-evenly; align-items: center; margin-top: 16px; min-height: 36px; }
+      .beat-lights i { width: 24px; height: 24px; border-radius: 50%; background: var(--rule, #14275a); transition: background .25s, box-shadow .25s; }
+      .beat-lights i.on { background: var(--blue, #2f6bff); box-shadow: 0 0 18px 5px var(--blue, #2f6bff); transition: none; }
+      .beat-lights i.on:first-child { background: var(--hi, #d4e2ff); }
     `;
     document.head.appendChild(style);
-
-    const light = document.createElement('span');
-    light.id = 'beat-light';
-    light.className = 'beat-light';
-    light.setAttribute('aria-hidden', 'true');
-    beat.insertAdjacentElement('afterend', light);
-
-    // app.js writes the beat number into #beat each time a beat lands, so watching it keeps the light in sync
+    const row = document.createElement('div');
+    row.id = 'beat-lights';
+    row.className = 'beat-lights';
+    row.setAttribute('aria-hidden', 'true');
+    beat.parentNode.insertAdjacentElement('afterend', row);
+    let off = 0;
+    const draw = () => { row.innerHTML = '<i></i>'.repeat(+sig.value || 4); };
+    draw();
+    sig.addEventListener('change', draw);
+    window.addEventListener('load', () => setTimeout(draw, 0));
     new MutationObserver(() => {
       const n = parseInt(beat.textContent, 10);
-      if (Number.isNaN(n)) return; // shows a dash when stopped, so no flash
-      light.classList.remove('flash', 'first');
-      void light.offsetWidth; // lets the animation restart on every beat
-      light.classList.add('flash');
-      if (n === 1) light.classList.add('first');
+      clearTimeout(off);
+      [...row.children].forEach((d, i) => d.classList.toggle('on', i === n - 1));
+      off = setTimeout(() => [...row.children].forEach(d => d.classList.remove('on')), 180);
     }).observe(beat, { childList: true, characterData: true, subtree: true });
   }
 

@@ -23,3 +23,14 @@
 .wk.on .wk-h { opacity: .85; }
 @keyframes wkpop { 0% { transform: scale(.88); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .wk.on .wk-b { animation: none; } }
+
+/* playable keys */
+#wwd svg { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.wk { cursor: pointer; }
+.wk-k { fill: #5b78c8; font: 500 7px var(--mono); text-anchor: middle; pointer-events: none; }
+.wk.on .wk-k { fill: #33508f; }
+#wwd.live .wk.on .wk-b { filter: drop-shadow(0 0 11px rgba(120, 165, 255, 1)); }
+.wwctl { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+#wwb { touch-action: none; -webkit-user-select: none; user-select: none; }
+#wwb[aria-pressed=true] { background: var(--hi); color: #0b1530; }
+@media (pointer: coarse) { .wk-k, .wwkb { display: none; } }

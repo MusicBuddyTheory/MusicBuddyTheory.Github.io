@@ -1,0 +1,25 @@
+/* Woodwind chart. Same blue key style as the valves. */
+#wwp { display: none; }
+#fingerings.ww-on #wwp { display: block; }
+#fingerings.ww-on .pad.two > div:nth-child(2) > :not(#wwp), #fingerings.ww-on .pad.two > div:nth-child(1) > :not(.dd) { display: none; }
+.wwtabs, .wwnotes { display: flex; flex-wrap: wrap; gap: 8px; }
+.wwfig { display: flex; align-items: center; gap: 12px 24px; margin: 18px 0; flex-wrap: wrap; justify-content: center; }
+#wwd { flex: 0 1 270px; width: 100%; max-width: 270px; }
+#wwd svg { display: block; width: 100%; height: auto; overflow: visible; }
+.wwread { flex: 1 1 200px; text-align: center; }
+.wwnav { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.wwnav b { font: 400 44px/1 var(--serif); color: var(--hi); min-width: 3.2ch; }
+.wwread p { margin: 10px 0 0; line-height: 1.5; }
+.wwnotes { margin-top: 4px; }
+.wkn { min-width: 52px; min-height: 44px; flex-direction: column; line-height: 1.1; }
+.wkn small { display: block; font-size: 9.5px; opacity: .7; }
+.wk-b { fill: url(#ww-body); stroke: #2f6bff; stroke-width: 2; transition: stroke .15s; }
+.wk-t { fill: #8fb0ff; font: 600 10px var(--mono); text-anchor: middle; pointer-events: none; }
+.wk-s { fill: var(--dim); font: 500 9px var(--mono); letter-spacing: .14em; text-anchor: middle; }
+.wk-l { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.wk-h { fill: #fff; opacity: 0; }
+.wk.on .wk-b { fill: url(#ww-pearl); stroke: #9db8ff; filter: drop-shadow(0 0 7px rgba(47, 107, 255, .8)); animation: wkpop .28s cubic-bezier(.3, 1.8, .5, 1); transform-box: fill-box; transform-origin: center; }
+.wk.on .wk-t { fill: #0b1530; }
+.wk.on .wk-h { opacity: .85; }
+@keyframes wkpop { 0% { transform: scale(.88); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .wk.on .wk-b { animation: none; } }

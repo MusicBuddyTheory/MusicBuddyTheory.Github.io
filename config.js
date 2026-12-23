@@ -817,9 +817,19 @@
     const style = document.createElement('style');
     style.textContent = `
       .beat-lights { display: flex; justify-content: space-evenly; align-items: center; margin-top: 16px; min-height: 36px; }
-      .beat-lights i { width: 24px; height: 24px; border-radius: 50%; background: var(--rule, #14275a); transition: background .25s, box-shadow .25s; }
-      .beat-lights i.on { background: var(--blue, #2f6bff); box-shadow: 0 0 18px 5px var(--blue, #2f6bff); transition: none; }
-      .beat-lights i.on:first-child { background: var(--hi, #d4e2ff); }
+      .beat-lights i { width: 24px; height: 24px; border-radius: 50%; background: rgba(47,107,255,.09); box-shadow: inset 0 0 0 1px rgba(47,107,255,.12); }
+      .beat-lights i.on { animation: led .42s cubic-bezier(.1,.6,.3,1) forwards; }
+      .beat-lights i.on.first { animation-name: led1; animation-duration: .55s; }
+      @keyframes led {
+        0%   { background: #e8f0ff; box-shadow: 0 0 5px 2px #cfe0ff, 0 0 22px 9px rgba(47,107,255,.85), 0 0 46px 16px rgba(47,107,255,.35); }
+        18%  { background: #7aa2ff; box-shadow: 0 0 12px 4px rgba(47,107,255,.7), 0 0 30px 10px rgba(47,107,255,.25); }
+        100% { background: rgba(47,107,255,.09); box-shadow: inset 0 0 0 1px rgba(47,107,255,.12); }
+      }
+      @keyframes led1 {
+        0%   { background: #fff; box-shadow: 0 0 7px 3px #fff, 0 0 28px 12px rgba(150,190,255,.95), 0 0 64px 24px rgba(47,107,255,.5); }
+        20%  { background: #a9c4ff; box-shadow: 0 0 16px 6px rgba(120,165,255,.7), 0 0 40px 14px rgba(47,107,255,.3); }
+        100% { background: rgba(47,107,255,.09); box-shadow: inset 0 0 0 1px rgba(47,107,255,.12); }
+      }
     `;
     document.head.appendChild(style);
     const row = document.createElement('div');
@@ -827,16 +837,19 @@
     row.className = 'beat-lights';
     row.setAttribute('aria-hidden', 'true');
     beat.parentNode.insertAdjacentElement('afterend', row);
-    let off = 0;
     const draw = () => { row.innerHTML = '<i></i>'.repeat(+sig.value || 4); };
     draw();
     sig.addEventListener('change', draw);
     window.addEventListener('load', () => setTimeout(draw, 0));
     new MutationObserver(() => {
       const n = parseInt(beat.textContent, 10);
-      clearTimeout(off);
-      [...row.children].forEach((d, i) => d.classList.toggle('on', i === n - 1));
-      off = setTimeout(() => [...row.children].forEach(d => d.classList.remove('on')), 180);
+      if (Number.isNaN(n)) return; // dash when stopped
+      const d = row.children[n - 1];
+      if (!d) return;
+      d.classList.remove('on', 'first');
+      void d.offsetWidth; // restart the animation on every beat
+      d.classList.add('on');
+      if (n === 1) d.classList.add('first');
     }).observe(beat, { childList: true, characterData: true, subtree: true });
   }
 

@@ -851,7 +851,7 @@ const WW=(()=>{
   clarinet:{n:'Clarinet',sf:'clarinet',off:2,k:'thumb',f:cl,cover:'E3 to G6',h:'The left thumb covers the back hole and presses the register key.'},
   sax:{n:'Saxophone',sf:'alto_sax',off:9,k:'octave key',f:sx,cover:'B♭3 to F6',h:'Same on alto, tenor and bari.'}}})();
 let ww=null,wwFk=null;
-window.mbWW={WW,play:(sf,s)=>noteSeq(sf,[[-1,s]],1.3,0).catch(()=>synth(hz(s),cx().currentTime+.05,1))};
+window.mbWW={WW,hold:async(sf,m)=>{cx();let p=SF[sf];if(!p)try{p=await loadSF(sf)}catch(e){}return holdStart(p||null,m)},play:(sf,s)=>noteSeq(sf,[[-1,s]],1.3,0).catch(()=>synth(hz(s),cx().currentTime+.05,1))};
 function wwSVG(p){const c=(x,on)=>`<circle cx="${x}" cy="10" r="${on?5:4.4}" ${on?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.3"'}/>`;
   return `<svg viewBox="0 0 96 20" width="96" height="20" aria-hidden="true" focusable="false" style="display:block;margin:6px 0 2px;color:#2F6BFF">${p.l.map((v,i)=>c(6+i*12,v)).join('')}<path d="M54 3v14" stroke="currentColor" stroke-opacity=".35" stroke-width="1.2" stroke-linecap="round"/>${p.r.map((v,i)=>c(64+i*12,v)).join('')}</svg>`}
 function wwSay(w,p,nm,o){const L=[p.l[0]?w.k:'',...[1,2,3].filter(i=>p.l[i]).map(String)].filter(Boolean),R=[1,2,3].filter(i=>p.r[i-1]);

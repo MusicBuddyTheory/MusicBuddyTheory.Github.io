@@ -107,21 +107,26 @@ if(mel){
   mel.addEventListener('click',e=>{if(dragged){e.stopImmediatePropagation();e.preventDefault();dragged=false}},true);
   addEventListener('resize',()=>{ox=oy=0;mel.style.translate=''})}
 
-/* 10 sliders: knob stretches as it slides and lands round; bubble swings with drag speed */
+/* 10 sliders: the knob glides after your cursor (smoothly, between values) and stretches with speed */
 $$('input[type=range]').forEach(r=>{
   const w=el('span','sq'),k=el('i','knob');r.before(w);w.append(r,k);
   const pos=()=>(r.value-r.min)/(r.max-r.min||1);
-  let at=pos(),st=0,sv=0,ang=0,av=0,raf=0,down=false;
-  const frame=()=>{const p=pos(),v=(p-at)*w.offsetWidth;at=p;
-    const s=Math.min(1.4,Math.abs(v)/9);sv=(sv+(s-st)*.25)*.68;st+=sv;
-    w.style.setProperty('--p',p);
+  let at=pos(),tgt=at,st=0,sv=0,raf=0,down=false;
+  const frame=()=>{const t=down&&raw!=null?raw:pos();tgt=t;
+    const prev=at;at+=(tgt-at)*.16;if(Math.abs(tgt-at)<.0003)at=tgt;
+    const v=(at-prev)*w.offsetWidth,s=Math.min(1.5,Math.abs(v)/6);
+    sv=(sv+(s-st)*.2)*.7;st+=sv;
+    w.style.setProperty('--p',at);
     if(!calm)k.style.scale=`${1+st} ${1-st*.3}`;
-    raf=down||Math.abs(sv)+Math.abs(st)>.01?requestAnimationFrame(frame):0;
-    if(!raf){k.style.scale=''}};
+    raf=down||at!==tgt||Math.abs(sv)+Math.abs(st)>.005?requestAnimationFrame(frame):0;
+    if(!raf)k.style.scale=''};
+  let raw=null;
   const wake=()=>{if(!raf)raf=requestAnimationFrame(frame)};
-  r.addEventListener('input',wake);
-  r.addEventListener('pointerdown',()=>{down=true;wake()});
-  ['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>down=false));
+  const fromPointer=e=>{const b=r.getBoundingClientRect();raw=Math.max(0,Math.min(1,(e.clientX-b.left-14)/(b.width-28||1)));wake()};
+  r.addEventListener('input',wake);r.addEventListener('change',wake);
+  r.addEventListener('pointerdown',e=>{down=true;fromPointer(e)});
+  addEventListener('pointermove',e=>{if(down)fromPointer(e)});
+  ['pointerup','pointercancel'].forEach(n=>addEventListener(n,()=>{if(down){down=false;raw=null;wake()}}));
   w.style.setProperty('--p',at);
-  addEventListener('load',()=>{at=pos();w.style.setProperty('--p',at)})});
+  addEventListener('load',()=>{at=tgt=pos();w.style.setProperty('--p',at)})});
 })();
